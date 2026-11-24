@@ -823,3 +823,25 @@ Do it（选了「按这个方向改」）
 这些已经提交并推送到 GitHub。
 
 现在游戏视频有 139 个，快占一半，因为池子里还只是你的收藏夹。下一步就是扩充池子。
+
+### 用户
+
+在终端运行：
+
+```bash
+kill 39619
+```
+
+输出：
+
+```text
+kill: kill 39619 failed: no such process
+```
+
+### Claude
+
+那个服务器已经停了：进程 39619 早就退出了，8766 端口现在也没有程序占用。想再打开网站看，可以重新运行：
+
+```bash
+python3 -m http.server 8766 --bind 127.0.0.1 --directory dist/site
+```
