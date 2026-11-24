@@ -10,11 +10,13 @@
 | `src/page.js` | 页面本身：画出页面，接上「换一批」、年份标签和封面加载失败时的占位。脚本和网站共用 |
 | `src/userscript.js` | 脚本的入口：停掉 B 站首页，换上这个页面 |
 | `src/site/` | 网站的入口（`app.js`）、`index.html`、离线用的 `sw.js`、添加到主屏幕用的 `manifest.webmanifest`、app 图标 |
+| `android/` | 安卓 app：一个只装着网站的外壳（`MainActivity.java`），点出去的链接交给 B 站 App 或浏览器打开；启动图标 |
 | `src/style.css`、`src/logo.svg`、`src/favicon.svg` | 页面样式（电脑版和手机版都在里面）、logo、标签页图标 |
 | `scripts/build.mjs` | 把 `src/` 和一个池子打包成用户脚本和网站 |
 | `scripts/check-home.mjs` | 在真的 B 站首页上检查打包好的脚本 |
+| `scripts/build-android.mjs` | 把 `dist/site/` 打进安卓安装包 |
 | `scripts/check-site.mjs` | 检查打包好的网站，电脑和手机尺寸都看 |
-| `scripts/icons.mjs` | 从 `src/site/icon.svg` 画出 app 图标 |
+| `scripts/icons.mjs` | 从 `src/site/icon.svg` 画出网站和安卓的 app 图标 |
 | `scripts/lib/chrome.mjs` | 上面几个脚本共用的无头 Chrome 驱动 |
 | `test/` | `src/core.js` 的单元测试 |
 | `pool/local/` | 本地池子，不进仓库 |
@@ -68,13 +70,49 @@ npm run check:site -- --shots /tmp/old-bilibili-shots
 
 在本机起一个服务，把 `dist/site/` 放在 `/old-bilibili/` 下，用无头 Chrome 先按电脑、再按手机打开，检查：视频全部来自池子并链到 B 站、封面加载时不带来源、没有调用 B 站接口、「换一批」和年份标签能用、Chrome 认为能安装、断网后还能从存下的副本打开、封面加载不出来时显示占位、手机版不出现横向滚动且字和按钮够大。
 
-改了 `src/site/icon.svg` 以后，用 `npm run icons` 重新画 `src/site/icons/` 里的 PNG。PNG 进仓库，构建时不用浏览器。
+改了 `src/site/icon.svg` 或 `src/favicon.svg` 以后，用 `npm run icons` 重新画 `src/site/icons/` 和 `android/res/` 里的 PNG。PNG 进仓库，构建时不用浏览器。
+
+## 安卓安装包
+
+不用 Gradle，直接调安卓 SDK 的命令行工具，只要一个 JDK 和两个 SDK 包。在 macOS 上：
+
+```bash
+brew install openjdk@21
+```
+
+```bash
+brew install --cask android-commandlinetools
+```
+
+```bash
+/opt/homebrew/share/android-commandlinetools/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/homebrew/share/android-commandlinetools "platforms;android-35" "build-tools;35.0.0"
+```
+
+第三步要先同意 Google 的 Android SDK 许可协议（`sdkmanager --licenses`）。装在别处时，用环境变量 `JAVA_HOME`、`ANDROID_HOME` 指过去。
+
+```bash
+npm run build
+```
+
+```bash
+npm run build:android
+```
+
+写出 `dist/old-bilibili.apk`。没有设 `ANDROID_KEYSTORE` 时，用 `dist/android-debug.p12` 里的调试密钥签名，只适合自己试；安卓只认同一把密钥签的更新，正式发布要换成一直保存好的发布密钥（`ANDROID_KEYSTORE` 指向密钥库，密码放在 `ANDROID_KEYSTORE_PASS`）。
+
+装到手机上试：手机打开 USB 调试，连上电脑，然后
+
+```bash
+adb install -r dist/old-bilibili.apk
+```
 
 ## 几个坑
 
 - 停掉页面要在 `document-start` 调 `window.stop()`，然后直接设根元素的 `innerHTML`。一个个建节点放进去，或者用 `document.open()` / `document.write()`，Chrome 都不会画出这个页面。
 - 停掉以后的页面不会触发图片的 `loading="lazy"`，封面不能用懒加载。
 - B 站的图片服务器会拒绝带着别的网站地址的请求（403），所以封面的 `<img>` 带 `referrerpolicy="no-referrer"`。只对图片这样做；点进 B 站的链接照常带来源。
+- 安卓 app 用 `file:///android_asset/site/index.html` 打开网站，`sw.js` 在这里注册不上，也不需要：文件本来就在手机上。
+- 从安卓 15 起，app 会画到状态栏和导航栏底下；`MainActivity` 按系统栏的大小给页面留出边距。
 - 网站的 `sw.js` 带着按文件内容算出的版本号，任何文件一变，它就跟着变。浏览器下次打开时发现它变了，就把新的一整套文件存下来、旧的删掉，所以页面、代码和池子总是一起更新。
 
 ## 装脚本到自己的浏览器

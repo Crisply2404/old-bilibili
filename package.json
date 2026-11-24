@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:android": "node scripts/build-android.mjs",
     "test": "node --test test/*.test.js",
     "check:home": "node scripts/check-home.mjs",
     "check:site": "node scripts/check-site.mjs",
