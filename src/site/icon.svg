@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The app icon: the favicon's glossy blue "b", drawn edge to edge so
+       phones can cut it to any shape, with a pink "old" sticker. Everything
+       that matters sits inside the central circle that maskable icons keep. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a6e3ff"/>
+      <stop offset="0.5" stop-color="#3aaaec"/>
+      <stop offset="1" stop-color="#1366b2"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="pink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffa6c8"/>
+      <stop offset="1" stop-color="#e93d7c"/>
+    </linearGradient>
+    <pattern id="stripes" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect width="12" height="24" fill="#fff" opacity="0.08"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <rect width="512" height="512" fill="url(#stripes)"/>
+  <path d="M0 0H512V196Q256 262 0 196Z" fill="url(#gloss)"/>
+  <text x="240" y="398" text-anchor="middle"
+        font-family="'Arial Rounded MT Bold','Arial Black',Arial,sans-serif" font-weight="900" font-size="330"
+        fill="#fff" stroke="#0a4a82" stroke-width="16" stroke-linejoin="round" paint-order="stroke">b</text>
+  <g transform="rotate(14 348 166)">
+    <circle cx="348" cy="166" r="58" fill="url(#pink)" stroke="#fff" stroke-width="10"/>
+    <text x="348" y="183" text-anchor="middle"
+          font-family="'Arial Rounded MT Bold','Arial Black',Arial,sans-serif" font-weight="900" font-size="46"
+          fill="#fff">old</text>
+  </g>
+</svg>

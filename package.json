@@ -1,6 +1,6 @@
 {
   "name": "old-bilibili",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,6 +9,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.js",
-    "check:home": "node scripts/check-home.mjs"
+    "check:home": "node scripts/check-home.mjs",
+    "check:site": "node scripts/check-site.mjs",
+    "icons": "node scripts/icons.mjs"
   }
 }

@@ -9,11 +9,10 @@
 // Usage: node scripts/check-home.mjs [--script dist/old-bilibili.user.js]
 //          [--pool pool/local/pool.json] [--shots <dir>] [--width 1920]
 // Set CHROME to the browser binary if it is not at the macOS default path.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { launch, checker, watchdog, sleep } from './lib/chrome.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -24,70 +23,21 @@ const { values } = parseArgs({
   },
 });
 
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PORT = 9300 + Math.floor(Math.random() * 500);
 const WIDTH = Number(values.width);
 const userscript = readFileSync(values.script, 'utf8');
 const pool = JSON.parse(readFileSync(values.pool, 'utf8'));
 const poolIds = new Set(pool.map((v) => v.bvid));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { check, finish } = checker();
 
-const profile = mkdtempSync(join(tmpdir(), 'old-bilibili-check-'));
-const chrome = spawn(CHROME, [
-  '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
-  '--no-first-run', '--no-default-browser-check', '--lang=zh-CN', `--window-size=${WIDTH},1080`, 'about:blank',
-], { stdio: 'ignore' });
-
+const browser = await launch({ width: WIDTH, height: 1080 });
 // A page that never paints makes screenshots wait forever; give up instead.
-setTimeout(() => {
-  console.error('FAIL the check did not finish within 2 minutes');
-  chrome.kill();
-  process.exit(1);
-}, 120000).unref();
-
-const failures = [];
-const check = (ok, message) => {
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${message}`);
-  if (!ok) failures.push(message);
-};
-
+watchdog(120000, browser.close);
 try {
-  let targets;
-  for (let i = 0; i < 150 && !targets; i++) {
-    try {
-      targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-    } catch {
-      await sleep(200);
-    }
-  }
-  if (!targets) throw new Error(`Chrome did not start (${CHROME})`);
-
-  const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
-  await new Promise((r) => ws.addEventListener('open', r, { once: true }));
-  let seq = 0;
-  const pending = new Map();
-  let apiRequests = [];
-  ws.addEventListener('message', (e) => {
-    const m = JSON.parse(e.data);
-    if (m.id && pending.has(m.id)) {
-      pending.get(m.id)(m);
-      pending.delete(m.id);
-    } else if (m.method === 'Network.requestWillBeSent') {
-      const host = new URL(m.params.request.url).hostname;
-      if (/^(api|data)\.bilibili\.com$/.test(host)) apiRequests.push(m.params.request.url);
-    }
+  const { send, evaluate, on } = browser;
+  const apiRequests = [];
+  on('Network.requestWillBeSent', ({ request }) => {
+    if (/^(api|data)\.bilibili\.com$/.test(new URL(request.url).hostname)) apiRequests.push(request.url);
   });
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const id = ++seq;
-      pending.set(id, (m) => (m.error ? reject(new Error(`${method}: ${m.error.message}`)) : resolve(m.result)));
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  const evaluate = async (expression) => {
-    const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    if (r.exceptionDetails) throw new Error(`page error: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
-    return r.result.value;
-  };
   const shot = async (name) => {
     if (!values.shots) return;
     mkdirSync(values.shots, { recursive: true });
@@ -173,14 +123,7 @@ try {
   await sleep(4000);
   const back = await evaluate('document.title');
   check(back === 'old bilibili', 'the next visit shows old bilibili again');
-  ws.close();
 } finally {
-  chrome.kill();
-  await sleep(500);
-  rmSync(profile, { recursive: true, force: true });
+  await browser.close();
 }
-
-if (failures.length) {
-  console.error(`${failures.length} check(s) failed`);
-  process.exit(1);
-}
+finish();
