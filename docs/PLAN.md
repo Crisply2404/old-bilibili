@@ -125,6 +125,7 @@ B 站自己的手机 App 改不了。
 
 ## 参考
 
+- [2010–2022 年的 B 站首页](OLD_BILIBILI.md)：当年首页由哪些部分组成，哪些值得学，哪些不学。
 - [bilibili wayback](https://greasyfork.org/zh-CN/scripts/507391)：把首页换成 2019 年以前的随机老视频，视频来自第三方服务器，没有挑选。2024 年 9 月发布后没再更新。
 - [Bilibili-Gate](https://greasyfork.org/zh-CN/scripts/443530)：成熟的首页替换脚本，换首页的做法可以参考。
 - [PiliPalaX](https://github.com/orz12/PiliPalaX)、[PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)：PiliPala 的分支，安卓安装包都放在 GitHub Releases。PiliPalaX 2025 年 3 月起不再更新，已归档；PiliPlus 还在更新。
