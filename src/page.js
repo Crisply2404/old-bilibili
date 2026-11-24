@@ -3,15 +3,15 @@
 // on a page of its own; they pass in different top bars and share the rest.
 //
 // The page is laid out the way Bilibili's homepage was around 2012–2016: a
-// header that changes with the seasons, year tabs with counts, a notice bar,
-// a first screen of 强力推荐 slides and 那年今日, the recommendation grid,
-// and a side column of ranking, tags and uploaders.
+// header that changes with the seasons, section tabs, a notice bar, a first
+// screen of 强力推荐 slides and 那年今日, the recommendation grid beside a
+// column of ranking, tags and uploaders, and then one block per section.
 //
 // Every video links to its page on Bilibili; nothing is played here. Covers
 // come from Bilibili's image servers, requested without a Referer so they
 // load on any site.
 import {
-  createPicker, yearTabs, topByViews, topUploaders,
+  createPicker, zoneTabs, inZoneTab, zoneOf, ERAS, inEra, topByViews, earliest, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
   seasonOf, SEASON_NAMES, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
 } from './core.js';
@@ -19,6 +19,8 @@ import { NOTICES, TAGLINES, SEARCH_HINTS } from './words.js';
 
 const SEEN_KEY = 'old-bilibili:seen';
 const BATCH = 20;
+const ZONE_CARDS = 8;
+const ZONE_LIST = 10;
 const SLIDES = 5;
 const THIS_DAY = 4;
 const TAGS = 20;
@@ -61,8 +63,8 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), 
   const season = seasonOf(now);
   const stats = poolStats(pool);
   const notice = NOTICES[0];
-  const tabLinks = yearTabs(pool)
-    .map((t) => `<a href="#${t.key}" data-tab="${t.key}">${t.label}<em>${t.count}</em></a>`).join('');
+  const tabs = zoneTabs(pool);
+  const tabLinks = tabs.map((t) => `<a href="#${t.key}" data-zone="${t.key}">${t.name}</a>`).join('');
   const tags = titleTags(pool, TAGS);
   const most = tags[0]?.count ?? 1;
   const tagLinks = tags.map(({ word, count }, i) => {
@@ -93,9 +95,7 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), 
   <a href="#" data-action="lucky" class="ob-jump-lucky">手气不错</a>
   <a href="#" data-jump="ob-today">今日</a>
   <a href="#" data-jump="ob-recommend">推荐</a>
-  <a href="#" data-jump="ob-rank">排行</a>
-  <a href="#" data-jump="ob-tags">TAG</a>
-  <a href="#" data-jump="ob-ups">UP主</a>
+  ${tabs.map((t) => `<a href="#" data-jump="ob-zone-${t.key}">${t.name}</a>`).join('\n  ')}
   <a href="#" data-action="top" class="ob-jump-top">顶部</a>
 </div>
 <div class="ob-wrap ob-main">
@@ -104,7 +104,7 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), 
       <div class="ob-box ob-featured">
         <div class="ob-box-title"><h2>强力推荐<span class="ob-en">Featured</span></h2></div>
         <div class="ob-slides">
-          ${featured(pool, SLIDES, random).map(slide).join('')}
+          ${featured(pool, SLIDES, { now }).map(slide).join('')}
           <span class="ob-slide-nums">${Array.from({ length: Math.min(SLIDES, pool.length) }, (_, i) =>
             `<button type="button" data-slide="${i}"${i === 0 ? ' class="ob-on"' : ''}>${i + 1}</button>`).join('')}</span>
         </div>
@@ -116,8 +116,9 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), 
     </div>
     <div class="ob-box ob-recommend" id="ob-recommend">
       <div class="ob-box-title">
-        <h2><span class="ob-view-name">推荐视频</span><span class="ob-en">Recommend</span></h2>
+        <h2><span class="ob-view-name">推荐视频</span><span class="ob-en ob-view-en">Recommend</span></h2>
         <span class="ob-tagline"></span>
+        <span class="ob-eras" hidden>${eraButtons()}</span>
         <a class="ob-more" href="#" data-action="more">换一批</a>
       </div>
       <ul class="ob-grid"></ul>
@@ -138,6 +139,9 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), 
       <ul class="ob-ups">${topUploaders(pool, 16).map(uploader).join('')}</ul>
     </div>
   </div>
+</div>
+<div class="ob-wrap ob-zones">
+  ${tabs.map(zoneBlock).join('')}
 </div>
 <div class="ob-footer"><div class="ob-wrap">
   <div class="ob-footer-cols">
@@ -161,7 +165,7 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), 
 
 /** Fills the grid and wires up the tabs, slides and buttons of a page drawn by pageHtml. */
 export function startPage(root, pool, { random = Math.random } = {}) {
-  const tabs = yearTabs(pool);
+  const tabs = zoneTabs(pool);
   const loadSeen = () => {
     try {
       const list = JSON.parse(storageGet(localStorage, SEEN_KEY) ?? '[]');
@@ -184,11 +188,13 @@ export function startPage(root, pool, { random = Math.random } = {}) {
   // The home view leaves out the videos already up in the 强力推荐 slides.
   const inSlides = new Set([...root.querySelectorAll('.ob-slide')].map((a) => a.dataset.bvid));
   const viewName = root.querySelector('.ob-view-name');
+  const viewEn = root.querySelector('.ob-view-en');
   const tagline = root.querySelector('.ob-tagline');
   const recommend = root.querySelector('.ob-recommend');
+  const viewEras = recommend.querySelector('.ob-eras');
 
-  // The view lives in the URL (#2011, #early, #tag=实况), so the back button
-  // and bookmarks work the way they did on old sites.
+  // The view lives in the URL (#game, #game/2012-2014, #tag=实况), so the
+  // back button and bookmarks work the way they did on old sites.
   const currentView = () => {
     let hash = location.hash.slice(1);
     try {
@@ -197,35 +203,66 @@ export function startPage(root, pool, { random = Math.random } = {}) {
       // A hand-typed, half-encoded hash: use it as it is.
     }
     if (hash.startsWith('tag=') && hash.length > 4) return { tag: hash.slice(4) };
-    const tab = tabs.find((t) => t.key === hash);
-    return tab ? { tab } : {};
+    const [key, era] = hash.split('/');
+    const tab = tabs.find((t) => t.key === key);
+    if (!tab) return {};
+    return { tab, era: ERAS.some((e) => e.key === era) ? era : '' };
   };
 
   function showBatch() {
-    const { tab, tag } = currentView();
-    const include = tab ? (v) => tab.years.includes(v.year) : tag ? (v) => hasTag(v, tag) : (v) => !inSlides.has(v.bvid);
+    const { tab, era, tag } = currentView();
+    const include = tab ? (v) => inZoneTab(v, tab) && inEra(v, era)
+      : tag ? (v) => hasTag(v, tag) : (v) => !inSlides.has(v.bvid);
     grid.innerHTML = picker.next(BATCH, include).map(card).join('') || '<li class="ob-empty">没有找到这样的视频。</li>';
     tagline.textContent = pick(TAGLINES, random);
   }
 
   function showView() {
-    const { tab, tag } = currentView();
-    viewName.textContent = tab ? (tab.key === 'early' ? '更早的视频' : `${tab.label}年的视频`) : tag ? `带「${tag}」的视频` : '推荐视频';
+    const { tab, era, tag } = currentView();
+    viewName.textContent = tab ? tab.name : tag ? `带「${tag}」的视频` : '推荐视频';
+    viewEn.textContent = tab ? tab.en : tag ? 'Tag' : 'Recommend';
+    viewEras.hidden = !tab;
+    if (tab) markEra(viewEras, era);
     for (const a of root.querySelectorAll('.ob-nav a')) {
-      a.classList.toggle('ob-on', !tag && (a.dataset.tab ?? null) === (tab?.key ?? null));
+      a.classList.toggle('ob-on', !tag && (a.dataset.zone ?? null) === (tab?.key ?? null));
     }
     showBatch();
   }
+
+  // Each section block: a few videos on the left, a list on the right that
+  // switches between the most played and the earliest uploaded, and a choice
+  // of years that narrows both.
+  const fillZone = (block) => {
+    const tab = tabs.find((t) => t.key === block.dataset.zone);
+    const era = block.querySelector('.ob-eras .ob-on')?.dataset.era ?? '';
+    const order = block.querySelector('.ob-zone-tabs .ob-on')?.dataset.order;
+    const part = pool.filter((v) => inZoneTab(v, tab) && inEra(v, era));
+    block.querySelector('.ob-zone-grid').innerHTML = picker.next(ZONE_CARDS, (v) => inZoneTab(v, tab) && inEra(v, era))
+      .map(card).join('') || '<li class="ob-empty">这几年还没有收录。</li>';
+    const list = order === 'earliest' ? earliest(part, ZONE_LIST) : topByViews(part, ZONE_LIST);
+    block.querySelector('.ob-zone-list').innerHTML = list.map((v, i) => listItem(v, i, order)).join('');
+  };
+  const zoneBlocks = [...root.querySelectorAll('.ob-zone')];
 
   const slides = startSlides(root.querySelector('.ob-slides'));
   startNotices(root.querySelector('.ob-notice-text'));
   startJumpHighlight(root);
 
   root.addEventListener('click', (e) => {
-    const target = e.target.closest('[data-action], [data-jump], [data-slide]');
+    const target = e.target.closest('[data-action], [data-jump], [data-slide], [data-era], [data-order]');
     if (!target) return;
-    const { action, jump, slide } = target.dataset;
-    if (action === 'more') {
+    const { action, jump, slide, era, order } = target.dataset;
+    const block = target.closest('.ob-zone');
+    if (era !== undefined && block) {
+      markEra(block.querySelector('.ob-eras'), era);
+      fillZone(block);
+    } else if (era !== undefined) {
+      const { tab } = currentView();
+      if (tab) location.hash = era ? `${tab.key}/${era}` : tab.key;
+    } else if (order && block) {
+      for (const b of block.querySelectorAll('.ob-zone-tabs button')) b.classList.toggle('ob-on', b === target);
+      fillZone(block);
+    } else if (action === 'more') {
       e.preventDefault();
       showBatch();
       recommend.scrollIntoView({ block: 'start' });
@@ -267,6 +304,34 @@ export function startPage(root, pool, { random = Math.random } = {}) {
   window.addEventListener('hashchange', showViewAndScroll);
   if (location.hash.length > 1) showViewAndScroll();
   else showView();
+  zoneBlocks.forEach(fillZone);
+}
+
+/** Lights up the chosen era among a set of era buttons. */
+function markEra(box, era) {
+  for (const b of box.querySelectorAll('[data-era]')) b.classList.toggle('ob-on', b.dataset.era === era);
+}
+
+function eraButtons() {
+  return [{ key: '', label: '全部' }, ...ERAS]
+    .map((e, i) => `<button type="button" data-era="${e.key}"${i === 0 ? ' class="ob-on"' : ''}>${e.label}</button>`).join('');
+}
+
+function zoneBlock(tab) {
+  return `<div class="ob-box ob-zone" id="ob-zone-${tab.key}" data-zone="${tab.key}">
+    <div class="ob-box-title">
+      <h2>${tab.name}<span class="ob-en">${tab.en}</span></h2>
+      <span class="ob-eras">${eraButtons()}</span>
+      <a class="ob-more" href="#${tab.key}">更多</a>
+    </div>
+    <div class="ob-zone-body">
+      <ul class="ob-zone-grid"></ul>
+      <div class="ob-zone-side">
+        <div class="ob-zone-tabs"><button type="button" data-order="views" class="ob-on">播放最多</button><button type="button" data-order="earliest">最早投稿</button></div>
+        <ol class="ob-rank ob-zone-list"></ol>
+      </div>
+    </div>
+  </div>`;
 }
 
 /** The 强力推荐 slides: one at a time, the next every few seconds unless the pointer rests on them. */
@@ -337,7 +402,7 @@ function cover(v, width, height) {
 
 function card(v) {
   const title = escapeHtml(v.title);
-  return `<li class="ob-card" data-bvid="${v.bvid}" data-year="${v.year ?? ''}">
+  return `<li class="ob-card" data-bvid="${v.bvid}" data-year="${v.year ?? ''}" data-zone="${zoneOf(v)}">
   <a class="ob-thumb" href="${videoUrl(v)}" target="_blank">
     ${cover(v, 320, 240)}
     <span class="ob-dur">${formatDuration(v.duration)}</span>
@@ -375,6 +440,15 @@ function rankItem(v, i) {
   return `<li><i>${i + 1}</i><div>
   <a href="${videoUrl(v)}" target="_blank" title="${escapeHtml(v.title)}">${escapeHtml(v.title)}</a>
   <span>播放:${formatCount(v.stat?.view)}</span>
+</div></li>`;
+}
+
+function listItem(v, i, order) {
+  const uploaded = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(v.pubdate * 1000));
+  return `<li data-bvid="${v.bvid}"><i>${i + 1}</i><div>
+  <a href="${videoUrl(v)}" target="_blank" title="${escapeHtml(v.title)}">${escapeHtml(v.title)}</a>
+  <span>${order === 'earliest' ? `投稿:${uploaded}` : `播放:${formatCount(v.stat?.view)}`}</span>
 </div></li>`;
 }
 

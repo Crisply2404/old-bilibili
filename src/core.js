@@ -22,7 +22,7 @@ export function isHomePage(url) {
 
 /**
  * Hands out pool videos in batches, optionally limited to part of the pool
- * (one year, say).
+ * (one section, say).
  *
  * Videos the viewer has not seen yet come first; among those, a higher
  * `score` wins and equal scores are shuffled, so the wildest videos lead but
@@ -74,29 +74,71 @@ export function createPicker(pool, { seen = [], random = Math.random, onSeen } =
   };
 }
 
-/** Years that have videos, oldest first, with how many each has. */
-export function yearsOf(pool) {
-  const counts = new Map();
-  for (const v of pool) if (v.year) counts.set(v.year, (counts.get(v.year) ?? 0) + 1);
-  return [...counts].sort((a, b) => a[0] - b[0]).map(([year, count]) => ({ year, count }));
+// Bilibili's sections (分区), merged into the few broad ones the old site's
+// navigation had. Each lists the section ids the video API reports as `tid`:
+// the top-level id and the ids of its subsections.
+export const ZONES = [
+  { key: 'anime', name: '动画', en: 'Animation',
+    tids: [1, 24, 25, 47, 210, 86, 253, 27, 13, 51, 152, 32, 33, 167, 153, 168, 169, 170, 195] },
+  { key: 'music', name: '音乐', en: 'Music',
+    tids: [3, 28, 31, 30, 59, 193, 29, 130, 243, 244, 194, 267, 129, 20, 154, 156, 198, 199, 200, 255] },
+  { key: 'game', name: '游戏', en: 'Game', tids: [4, 17, 171, 172, 65, 173, 121, 136, 19] },
+  { key: 'kichiku', name: '鬼畜', en: 'Kichiku', tids: [119, 22, 26, 126, 216, 127] },
+  { key: 'film', name: '影视', en: 'Film & TV',
+    tids: [181, 182, 183, 85, 184, 256, 177, 37, 178, 179, 180, 23, 147, 145, 146, 83, 11, 185, 187] },
+  { key: 'tech', name: '科技', en: 'Technology',
+    tids: [36, 201, 124, 228, 207, 208, 209, 229, 122, 39, 96, 98, 188, 95, 230, 231, 232, 233] },
+  { key: 'life', name: '生活', en: 'Life',
+    tids: [160, 138, 250, 251, 239, 161, 162, 21, 254, 174, 211, 76, 212, 213, 214, 215, 217, 218, 219, 222, 221, 220, 75,
+      155, 157, 252, 158, 159, 223, 245, 246, 247, 248, 240, 227, 176, 234, 235, 249, 164, 236, 237, 238] },
+  { key: 'ent', name: '娱乐', en: 'Entertainment', tids: [5, 71, 241, 242, 137, 202, 203, 204, 205, 206] },
+];
+const OTHER = { key: 'other', name: '其他', en: 'Others' };
+const ZONE_BY_TID = new Map(ZONES.flatMap((z) => z.tids.map((tid) => [tid, z.key])));
+
+/** The broad section a video belongs to, or 'other' when its section is unknown. */
+export function zoneOf(video) {
+  return ZONE_BY_TID.get(video.tid) ?? 'other';
 }
 
 /**
- * The year tabs: one per year, except that years before the first one with
- * at least `minCount` videos share a single "更早" tab. Each tab carries how
- * many videos it holds.
+ * The section tabs: the broad sections with at least `minCount` videos, in
+ * the order of ZONES, then one 其他 tab holding everything else. Each tab is
+ * { key, name, en, zones } with `zones` the section keys it covers.
  */
-export function yearTabs(pool, minCount = 4) {
-  const years = yearsOf(pool);
-  const tab = (key, label, list) => ({
-    key, label, years: list.map((y) => y.year), count: list.reduce((sum, y) => sum + y.count, 0),
-  });
-  const firstFull = years.findIndex((y) => y.count >= minCount);
-  if (firstFull <= 0) return years.map((y) => tab(String(y.year), String(y.year), [y]));
-  return [
-    tab('early', '更早', years.slice(0, firstFull)),
-    ...years.slice(firstFull).map((y) => tab(String(y.year), String(y.year), [y])),
-  ];
+export function zoneTabs(pool, minCount = 6) {
+  const counts = new Map();
+  for (const v of pool) counts.set(zoneOf(v), (counts.get(zoneOf(v)) ?? 0) + 1);
+  const tabs = ZONES.filter((z) => (counts.get(z.key) ?? 0) >= minCount)
+    .map(({ key, name, en }) => ({ key, name, en, zones: [key] }));
+  const rest = [...counts.keys()].filter((key) => !tabs.some((t) => t.key === key));
+  if (rest.length) tabs.push({ ...OTHER, zones: rest });
+  return tabs;
+}
+
+/** True when a video is in a section tab. */
+export function inZoneTab(video, tab) {
+  return tab.zones.includes(zoneOf(video));
+}
+
+// The stretches of years a section can be narrowed to. A video counts by the
+// year it was made; a re-upload of unknown age is in none of them.
+export const ERAS = [
+  { key: 'early', label: '更早', from: 0, to: 2011 },
+  { key: '2012-2014', label: '2012–2014', from: 2012, to: 2014 },
+  { key: '2015-2017', label: '2015–2017', from: 2015, to: 2017 },
+];
+
+/** True when a video was made in the era with this key; any video passes when the key is empty. */
+export function inEra(video, key) {
+  if (!key) return true;
+  const era = ERAS.find((e) => e.key === key);
+  return !!era && video.year != null && video.year >= era.from && video.year <= era.to;
+}
+
+/** The videos uploaded first. */
+export function earliest(pool, n) {
+  return [...pool].sort((a, b) => a.pubdate - b.pubdate).slice(0, n);
 }
 
 /** The most played videos. */
@@ -235,13 +277,55 @@ export function hasTag(video, word) {
   return video.title.includes(word);
 }
 
-/** The videos for the 强力推荐 slides: highest scores first, shuffled among equals. */
-export function featured(pool, n, random = Math.random) {
-  return pool
-    .map((v) => [v.score ?? 0, random(), v])
-    .sort((a, b) => b[0] - a[0] || a[1] - b[1])
-    .slice(0, n)
-    .map(([, , v]) => v);
+/**
+ * The videos for the 强力推荐 slides, chosen by how viewers took to them
+ * rather than by anyone's taste. The candidates are videos with at least
+ * `minViews` plays, leaving out the `skip` most played (排行 already shows
+ * them); the ones with the most danmaku for their plays make a shortlist four
+ * times as long as needed. The shortlist is shuffled by the date, so the
+ * slides change every day and stay the same within one. The picks come from
+ * different uploaders and different sections: when the shortlist runs out of
+ * sections, the next best videos of the missing ones step in, and only then
+ * does a section repeat.
+ */
+export function featured(pool, n, { now = new Date(), skip = 10, minViews = 50000, timeZone = 'Asia/Shanghai' } = {}) {
+  const top = new Set(topByViews(pool, skip).map((v) => v.bvid));
+  let candidates = pool.filter((v) => !top.has(v.bvid) && (v.stat?.view ?? 0) >= minViews);
+  if (candidates.length < n) candidates = pool.filter((v) => !top.has(v.bvid));
+  if (candidates.length < n) candidates = [...pool];
+  const rate = (v) => (v.stat?.danmaku ?? 0) / Math.max(1, v.stat?.view ?? 0);
+  const ranked = candidates.sort((a, b) => rate(b) - rate(a));
+
+  const { year, month, day } = dateParts(now, timeZone);
+  const random = seededRandom(`${year}-${month}-${day}`);
+  const shortlist = ranked.slice(0, n * 4).map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+  const order = [...shortlist, ...ranked.slice(n * 4)];
+
+  const picks = [];
+  const take = (ok) => {
+    for (const v of order) {
+      if (picks.length >= n) return;
+      if (!picks.includes(v) && ok(v)) picks.push(v);
+    }
+  };
+  const newUploader = (v) => !picks.some((p) => p.owner.mid === v.owner.mid);
+  take((v) => newUploader(v) && !picks.some((p) => zoneOf(p) === zoneOf(v)));
+  take((v) => newUploader(v) && shortlist.includes(v));
+  take(newUploader);
+  take(() => true);
+  return picks;
+}
+
+/** A repeatable random sequence for a text seed (mulberry32 over a string hash). */
+function seededRandom(seed) {
+  let h = 1779033703;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+  return () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 /** One video at random, for 手气不错. */

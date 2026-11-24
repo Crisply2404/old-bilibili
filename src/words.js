@@ -1,5 +1,5 @@
 // The words on the page that are meant to change, kept here so they are easy
-// to edit: the notices in the bar under the year tabs, the lines beside
+// to edit: the notices in the bar under the section tabs, the lines beside
 // 推荐视频 (a new one with every batch), and the hints in the search box.
 // Each list needs at least one entry.
 

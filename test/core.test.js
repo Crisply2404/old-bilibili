@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isHomePage, createPicker, yearsOf, yearTabs, topByViews, topUploaders,
+  isHomePage, createPicker, zoneOf, zoneTabs, inZoneTab, inEra, earliest, topByViews, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
   seasonOf, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
 } from '../src/core.js';
 
 let nextAid = 1;
-const video = (bvid, { score = 0, year = 2011, view = 100, mid = 1, pubdate = 1316217600, title } = {}) => ({
+const video = (bvid, { score = 0, year = 2011, view = 100, danmaku = 5, mid = 1, pubdate = 1316217600, title, tid } = {}) => ({
   bvid,
   aid: nextAid++,
   cid: 7,
@@ -17,8 +17,9 @@ const video = (bvid, { score = 0, year = 2011, view = 100, mid = 1, pubdate = 13
   pubdate,
   year,
   owner: { mid, name: `up${mid}` },
-  stat: { view, danmaku: 5 },
+  stat: { view, danmaku },
   score,
+  tid,
 });
 const ids = (list) => list.map((v) => v.bvid);
 const many = (n, prefix, opts) => Array.from({ length: n }, (_, i) => video(`${prefix}${i}`, opts));
@@ -106,28 +107,39 @@ test('an empty pool, or an empty part of it, yields empty batches', () => {
   assert.deepEqual(createPicker([video('a')]).next(20, () => false), []);
 });
 
-test('years are listed oldest first with their counts, skipping unknown years', () => {
-  const pool = [video('a', { year: 2012 }), video('b', { year: 2009 }), video('c', { year: 2012 }), video('d', { year: null })];
-  assert.deepEqual(yearsOf(pool), [{ year: 2009, count: 1 }, { year: 2012, count: 2 }]);
+test('a video belongs to the broad section its section id falls under', () => {
+  assert.equal(zoneOf(video('a', { tid: 17 })), 'game'); // 单机游戏
+  assert.equal(zoneOf(video('b', { tid: 22 })), 'kichiku'); // 鬼畜调教
+  assert.equal(zoneOf(video('c', { tid: 138 })), 'life'); // 搞笑
+  assert.equal(zoneOf(video('d', { tid: 99999 })), 'other');
+  assert.equal(zoneOf(video('e')), 'other');
 });
 
-test('sparse early years share one tab', () => {
+test('small sections share one 其他 tab, after the others in their usual order', () => {
   const pool = [
-    video('a', { year: 2005 }), video('b', { year: 2008 }),
-    ...many(4, 'c', { year: 2009 }), ...many(2, 'd', { year: 2010 }),
+    ...many(6, 'g', { tid: 17 }), ...many(7, 'k', { tid: 22 }), ...many(2, 'm', { tid: 31 }), video('x', { tid: 99999 }),
   ];
-  assert.deepEqual(yearTabs(pool), [
-    { key: 'early', label: '更早', years: [2005, 2008], count: 2 },
-    { key: '2009', label: '2009', years: [2009], count: 4 },
-    { key: '2010', label: '2010', years: [2010], count: 2 },
-  ]);
-  assert.deepEqual(yearTabs(many(4, 'e', { year: 2011 })), [{ key: '2011', label: '2011', years: [2011], count: 4 }]);
-  assert.deepEqual(yearTabs([video('f', { year: 2011 })]).map((t) => t.key), ['2011']);
+  const tabs = zoneTabs(pool);
+  assert.deepEqual(tabs.map((t) => t.key), ['game', 'kichiku', 'other']);
+  assert.deepEqual(tabs[2].zones.sort(), ['music', 'other']);
+  assert.equal(pool.filter((v) => inZoneTab(v, tabs[2])).length, 3);
+  assert.deepEqual(zoneTabs(many(6, 'g', { tid: 17 })).map((t) => t.key), ['game']);
+});
+
+test('eras go by the year a video was made', () => {
+  assert.equal(inEra(video('a', { year: 2009 }), 'early'), true);
+  assert.equal(inEra(video('b', { year: 2012 }), 'early'), false);
+  assert.equal(inEra(video('c', { year: 2014 }), '2012-2014'), true);
+  assert.equal(inEra(video('d', { year: 2017 }), '2015-2017'), true);
+  assert.equal(inEra(video('e', { year: null }), 'early'), false);
+  assert.equal(inEra(video('f', { year: null }), ''), true);
 });
 
 test('ranking and uploader lists', () => {
   const pool = [video('a', { view: 5, mid: 1 }), video('b', { view: 50, mid: 2 }), video('c', { view: 20, mid: 2 })];
   assert.deepEqual(ids(topByViews(pool, 2)), ['b', 'c']);
+  const dated = [video('p', { pubdate: 300 }), video('q', { pubdate: 100 }), video('r', { pubdate: 200 })];
+  assert.deepEqual(ids(earliest(dated, 2)), ['q', 'r']);
   assert.deepEqual(topUploaders(pool, 5), [{ mid: 2, name: 'up2', count: 2 }, { mid: 1, name: 'up1', count: 1 }]);
 });
 
@@ -221,10 +233,30 @@ test('tags come from the words in 【】 and [] that several titles share', () =
   assert.equal(hasTag(pool[5], '实况'), false);
 });
 
-test('featured videos are the best scored, in random order among equals', () => {
-  const pool = [video('a', { score: 1 }), video('b', { score: 2 }), video('c', { score: 2 }), video('d', { score: 0 })];
-  assert.deepEqual(ids(featured(pool, 3, seq(0.5, 0.9, 0.1, 0.3))), ['c', 'b', 'a']);
-  assert.deepEqual(ids(featured(pool, 2, seq(0.5, 0.1, 0.9, 0.3))), ['b', 'c']);
+test('featured videos are the ones with the most danmaku for their plays, outside the ranking', () => {
+  const big = (bvid, mid, tid, danmaku, view = 100000) => video(bvid, { mid, tid, danmaku, view });
+  const pool = [
+    ...Array.from({ length: 10 }, (_, i) => big(`top${i}`, 100 + i, 17, 90000, 9000000)), // the ranking
+    big('a', 1, 17, 9000), big('b', 2, 22, 8000), big('c', 3, 138, 7000), big('d', 4, 31, 6000),
+    big('e', 5, 17, 5000), big('few', 6, 24, 99000, 1000), // too few plays
+  ];
+  const day = new Date('2026-11-25T12:00:00+08:00');
+  const picks = ids(featured(pool, 4, { now: day }));
+  // Four sections, so the two game videos (a, e) never both make it.
+  assert.equal(picks.length, 4);
+  assert.ok(picks.every((id) => 'abcde'.includes(id)));
+  assert.ok(!(picks.includes('a') && picks.includes('e')));
+  // The same all day, and changes from one day to the next.
+  assert.deepEqual(ids(featured(pool, 4, { now: new Date('2026-11-25T23:00:00+08:00') })), picks);
+  const week = Array.from({ length: 7 }, (_, i) => ids(featured(pool, 4, { now: new Date(day.getTime() + i * 86400000) })).join());
+  assert.ok(new Set(week).size > 1);
+});
+
+test('featured videos come from different uploaders while there are enough', () => {
+  const pool = [video('a', { mid: 1, danmaku: 50 }), video('b', { mid: 1, danmaku: 40 }), video('c', { mid: 2, danmaku: 30 })];
+  const picks = featured(pool, 2, { skip: 0, minViews: 0 });
+  assert.notEqual(picks[0].owner.mid, picks[1].owner.mid);
+  assert.equal(featured(pool, 3, { skip: 0, minViews: 0 }).length, 3);
 });
 
 test('a lucky pick is any video in the pool', () => {

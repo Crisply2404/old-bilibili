@@ -138,7 +138,7 @@ h2 { margin: 0; font-size: 14px; }
 }
 .ob-search button:hover { background: linear-gradient(#ffb8d2, #f7709d 50%, #ea4f86 51%, #f57ca8); }
 
-/* Year tabs */
+/* Section tabs */
 .ob-nav {
   height: 36px;
   background: linear-gradient(#6cc2f2, #2f97dc 50%, #1f84cc 51%, #2b93d8);
@@ -146,21 +146,12 @@ h2 { margin: 0; font-size: 14px; }
 }
 .ob-nav .ob-wrap { display: flex; height: 36px; }
 .ob-nav a {
-  position: relative;
   display: block; padding: 0 15px; line-height: 36px;
   color: #fff; font-size: 14px; font-weight: bold;
   text-shadow: 0 -1px 0 rgba(0,0,0,.3);
   border-right: 1px solid rgba(0,0,0,.12); box-shadow: 1px 0 0 rgba(255,255,255,.25);
 }
 .ob-nav a:hover { background: rgba(255,255,255,.18); color: #fff; text-decoration: none; }
-/* How many videos each year holds, in a bubble over the tab. */
-.ob-nav a em {
-  position: absolute; right: 1px; top: -9px; z-index: 1;
-  min-width: 12px; padding: 0 3px; border-radius: 7px;
-  background: linear-gradient(#ff8db4, #ea4d84); border: 1px solid #fff;
-  color: #fff; font: normal 10px/13px Tahoma, Verdana, sans-serif; text-align: center; text-shadow: none;
-  box-shadow: 0 1px 1px rgba(0,0,0,.25);
-}
 .ob-nav a.ob-on {
   background: linear-gradient(#fff, #eaf5fc); color: #1d6fae;
   text-shadow: none; border-radius: 4px 4px 0 0; margin-top: 4px; line-height: 32px;
@@ -231,8 +222,19 @@ h2 { margin: 0; font-size: 14px; }
 .ob-en { margin-left: 6px; color: #a7b4c0; font: normal 11px Tahoma, Verdana, sans-serif; letter-spacing: .5px; }
 .ob-tagline { flex: 1; min-width: 0; margin: 0 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9aa6b2; }
 .ob-tagline:not(:empty)::before { content: "— "; }
+.ob-more { flex: none; }
 .ob-more::before { content: "//"; margin-right: 2px; color: #9cc4de; font-style: italic; }
 .ob-more::after { content: " >"; }
+/* The choice of years in a section's title bar */
+.ob-eras { flex: none; display: flex; gap: 2px; margin: 0 12px 0 auto; }
+.ob-eras[hidden] { display: none; }
+.ob-tagline + .ob-eras { margin-left: 0; }
+.ob-eras button {
+  padding: 0 5px; border: 0; border-radius: 2px; background: none;
+  color: #135fb3; font: 12px/18px Tahoma, "SimSun", "宋体", "Songti SC", serif; cursor: pointer;
+}
+.ob-eras button:hover { color: #f25d8e; text-decoration: underline; }
+.ob-eras button.ob-on { background: #f25d8e; color: #fff; text-decoration: none; }
 .ob-empty { color: #999; }
 
 /* First screen: 强力推荐 slides beside 那年今日 */
@@ -349,6 +351,29 @@ h2 { margin: 0; font-size: 14px; }
 .ob-rank div { min-width: 0; }
 .ob-rank a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ob-rank span { color: #999; }
+
+/* One block per section: videos on the left, a switchable list on the right */
+.ob-zones {
+  display: flex; flex-direction: column; gap: 12px;
+  background: #fff; padding: 0 12px 12px;
+  border: 1px solid #cdd9e3; border-top: 0;
+}
+.ob-zone-body { display: flex; }
+.ob-zone-grid {
+  flex: none; display: grid; grid-template-columns: repeat(4, 168px); gap: 14px 12px;
+  padding: 12px 10px 10px; align-content: start;
+}
+.ob-zone-grid .ob-empty { grid-column: 1 / -1; padding: 40px 0; text-align: center; }
+.ob-zone-side { flex: 1; min-width: 0; border-left: 1px solid #e3eaf0; }
+.ob-zone-tabs { display: flex; gap: 3px; padding: 8px 8px 0; border-bottom: 1px solid #ccd8e2; }
+.ob-zone-tabs button {
+  margin-bottom: -1px; padding: 0 10px; height: 22px;
+  border: 1px solid #ccd8e2; border-radius: 3px 3px 0 0;
+  background: linear-gradient(#fafcfd, #e9eff4); color: #666;
+  font: 12px/20px Tahoma, "SimSun", "宋体", "Songti SC", serif; cursor: pointer;
+}
+.ob-zone-tabs button:hover { color: #f25d8e; }
+.ob-zone-tabs button.ob-on { background: #fff; border-bottom-color: #fff; color: #333; font-weight: bold; }
 
 /* Tags */
 .ob-tags { padding: 8px; line-height: 26px; }
@@ -476,13 +501,6 @@ h2 { margin: 0; font-size: 14px; }
   .ob-tools { position: static; flex: 1; min-width: 0; }
   .ob-lucky { display: none; }
 
-  .ob-nav a em, .ob-nav a.ob-on em {
-    position: static; min-width: 0; padding: 0; border: 0; border-radius: 0;
-    background: none; box-shadow: none; color: #8796a3; font: 12px/1 inherit;
-  }
-  .ob-nav a em::before { content: "("; }
-  .ob-nav a em::after { content: ")"; }
-
   .ob-notice .ob-wrap {
     height: auto; flex-wrap: wrap; row-gap: 0; padding: 4px 8px;
     border-left: 0; border-right: 0; line-height: 22px;
@@ -500,7 +518,9 @@ h2 { margin: 0; font-size: 14px; }
     border: 0; background: none; color: #0b4fa8; line-height: inherit; font-size: 15px; text-decoration: underline;
   }
   .ob-jump a::after { content: "|"; display: inline-block; margin: 0 8px; color: #a9bccc; }
-  .ob-jump a[data-jump="ob-ups"]::after { content: none; }
+  /* The section links are already in the nav above; this row keeps the rest. */
+  .ob-jump a[data-jump^="ob-zone-"] { display: none; }
+  .ob-jump a[data-jump="ob-recommend"]::after { content: none; }
   .ob-jump .ob-jump-lucky { display: inline; color: #d26f0d; font-weight: bold; }
   .ob-jump .ob-jump-top { display: none; }
 
@@ -525,6 +545,15 @@ h2 { margin: 0; font-size: 14px; }
   .ob-tag { font-size: 14px; line-height: 22px; text-decoration: none; }
   .ob-tag-s2 { font-size: 15px; }
   .ob-tag-s3 { font-size: 16px; }
+
+  .ob-zones { gap: 0; padding: 0; background: none; border: 0; }
+  .ob-zone-body { display: block; }
+  .ob-zone-grid { display: block; padding: 0 8px; }
+  .ob-zone-grid .ob-card:nth-child(n+5) { display: none; }
+  .ob-zone-side { display: none; }
+  .ob-eras { gap: 0; margin-right: 8px; }
+  .ob-eras button { padding: 0 4px; font-size: 13px; line-height: 22px; text-decoration: underline; }
+  .ob-eras button.ob-on { text-decoration: none; }
 
   .ob-footer-cols { gap: 0; justify-content: space-around; }
   .ob-footer-cols dd { line-height: 24px; }

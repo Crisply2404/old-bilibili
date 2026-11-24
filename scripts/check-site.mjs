@@ -4,11 +4,11 @@
 // would) and opens it in a throwaway headless Chrome, first at desktop size
 // and then as a phone. Checks that every video comes from the pool and links
 // to Bilibili, that covers load without sending a Referer, that no Bilibili
-// API is called, that "换一批" and the year tabs work, that the site can be
-// installed and opens offline, and that the phone layout fits the screen.
-// Also checks the parts around the grid: the season, the year counts, the
-// notice bar, the 强力推荐 slides, 那年今日, the tags, 手气不错, the side
-// links and the TV in the corner.
+// API is called, that "换一批", the section tabs and the year choices work,
+// that the site can be installed and opens offline, and that the phone layout
+// fits the screen. Also checks the parts around the grid: the season, the
+// notice bar, the 强力推荐 slides, 那年今日, the tags, 手气不错, the section
+// blocks, the side links and the TV in the corner.
 //
 // Usage: node scripts/check-site.mjs [--site dist/site] [--pool pool/local/pool.json] [--shots <dir>]
 import { createServer } from 'node:http';
@@ -17,7 +17,9 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { launch, checker, watchdog, sleep } from './lib/chrome.mjs';
-import { seasonOf, yearTabs, onThisDay, titleTags, hasTag } from '../src/core.js';
+import {
+  seasonOf, zoneTabs, inZoneTab, inEra, onThisDay, titleTags, hasTag, featured, topByViews, earliest,
+} from '../src/core.js';
 
 const { values } = parseArgs({
   options: {
@@ -73,7 +75,7 @@ try {
     writeFileSync(join(values.shots, name), Buffer.from(data, 'base64'));
   };
   const cards = () => evaluate(`[...document.querySelectorAll('.ob-grid .ob-card')].map((c) => ({
-    bvid: c.dataset.bvid, year: c.dataset.year,
+    bvid: c.dataset.bvid, year: c.dataset.year, zone: c.dataset.zone,
     link: c.querySelector('a.ob-title')?.getAttribute('href'),
   }))`);
   const coversSettled = async () => {
@@ -105,8 +107,9 @@ try {
   await sleep(1500);
   const page = await evaluate(`({
     title: document.title,
-    rank: document.querySelectorAll('.ob-rank li').length,
-    tabs: [...document.querySelectorAll('.ob-nav a[data-tab]')].map((a) => a.dataset.tab),
+    rank: document.querySelectorAll('#ob-rank li').length,
+    tabs: [...document.querySelectorAll('.ob-nav a[data-zone]')].map((a) => a.dataset.zone),
+    bubbles: document.querySelectorAll('.ob-nav em').length,
     footer: document.querySelector('.ob-footer')?.textContent ?? '',
     takedown: !!document.querySelector('.ob-footer a[href$="/issues/new"]'),
     width: document.querySelector('.ob-main').getBoundingClientRect().width,
@@ -132,20 +135,30 @@ try {
   const repeated = second.filter((c) => firstIds.includes(c.bvid)).length;
   check(second.length === 20 && repeated === 0, `换一批 shows 20 other videos (${repeated} repeated)`);
 
-  const year = page.tabs.includes('2011') ? '2011' : page.tabs.find((t) => /^\d+$/.test(t));
-  await evaluate(`location.hash = '#${year}'`);
+  const tabs = zoneTabs(pool);
+  check(JSON.stringify(page.tabs) === JSON.stringify(tabs.map((t) => t.key)) && page.bubbles === 0,
+    `the nav has one tab per section and no count bubbles (${page.tabs.join(', ')})`);
+  const tab = tabs.reduce((a, b) => (pool.filter((v) => inZoneTab(v, b)).length > pool.filter((v) => inZoneTab(v, a)).length ? b : a));
+  const inTab = pool.filter((v) => inZoneTab(v, tab));
+  await evaluate(`location.hash = '#${tab.key}'`);
   await sleep(300);
-  const yearCards = await cards();
-  const expected = pool.filter((v) => String(v.year) === year).length;
-  check(yearCards.length === Math.min(20, expected) && yearCards.every((c) => c.year === year),
-    `the ${year} tab shows only ${year} videos (${yearCards.length} of ${expected})`);
+  const zoneCards = await cards();
+  const zoneTitle = await evaluate(`document.querySelector('.ob-view-name').textContent`);
+  check(zoneTitle === tab.name && zoneCards.length === Math.min(20, inTab.length) && zoneCards.every((c) => tab.zones.includes(c.zone)),
+    `the ${tab.name} tab shows only ${tab.name} videos (${zoneCards.length} of ${inTab.length})`);
+  await evaluate(`document.querySelector('.ob-recommend .ob-eras [data-era="2012-2014"]').click()`);
+  await sleep(300);
+  const eraCards = await cards();
+  const inEraTab = inTab.filter((v) => inEra(v, '2012-2014'));
+  check(await evaluate('location.hash') === `#${tab.key}/2012-2014` && eraCards.length === Math.min(20, inEraTab.length)
+    && eraCards.every((c) => tab.zones.includes(c.zone) && c.year >= 2012 && c.year <= 2014),
+  `choosing 2012–2014 there narrows it to those years (${eraCards.length} of ${inEraTab.length})`);
   await evaluate(`location.hash = ''`);
   await sleep(300);
 
   // The parts around the grid.
   const around = await evaluate(`({
     season: document.querySelector('.ob-header').dataset.season,
-    counts: Object.fromEntries([...document.querySelectorAll('.ob-nav a[data-tab]')].map((a) => [a.dataset.tab, Number(a.querySelector('em')?.textContent)])),
     notice: document.querySelector('.ob-notice-text').textContent.trim(),
     poolCount: Number(document.querySelector('.ob-notice-stats b').textContent),
     slides: [...document.querySelectorAll('.ob-slide')].map((a) => a.dataset.bvid),
@@ -155,12 +168,12 @@ try {
     grid: [...document.querySelectorAll('.ob-grid .ob-card')].map((li) => li.dataset.bvid),
   })`);
   check(around.season === seasonOf(new Date()), `the header shows this season (${around.season})`);
-  check(yearTabs(pool).every((t) => around.counts[t.key] === t.count), 'each year tab shows how many videos it holds');
   check(around.notice.length > 5 && around.poolCount === pool.length, `the notice bar shows a notice and the pool size (${around.poolCount})`);
-  const best = Math.max(...pool.map((v) => v.score ?? 0));
-  check(around.slides.length === Math.min(5, pool.length) && around.shownSlides === 1
-    && around.slides.every((id) => (pool.find((v) => v.bvid === id)?.score ?? -1) === best || pool.filter((v) => (v.score ?? 0) === best).length < 5),
-    `强力推荐 shows ${around.slides.length} of the best-scored videos, one at a time`);
+  const picks = featured(pool, 5);
+  const slideOwners = new Set(picks.map((v) => v.owner.mid));
+  check(JSON.stringify(around.slides) === JSON.stringify(picks.map((v) => v.bvid)) && around.shownSlides === 1
+    && slideOwners.size === picks.length,
+  `强力推荐 shows today's ${around.slides.length} picks by danmaku, from ${slideOwners.size} uploaders, one at a time`);
   check(!around.grid.some((id) => around.slides.includes(id)), 'the home grid leaves out the videos in the slides');
   await evaluate(`document.querySelector('.ob-slide-nums button[data-slide="2"]').click()`);
   const slideNow = await evaluate(`document.querySelector('.ob-slide.ob-on').dataset.bvid`);
@@ -191,13 +204,44 @@ try {
     return a.href;
   })()`);
   check(pool.some((v) => lucky === `https://www.bilibili.com/video/${v.bvid}`), '手气不错 opens a video from the pool');
-  await evaluate(`document.querySelector('.ob-jump [data-jump="ob-rank"]').click()`);
+  // The section blocks under the grid.
+  const blocks = await evaluate(`[...document.querySelectorAll('.ob-zone')].map((b) => ({
+    zone: b.dataset.zone,
+    cards: [...b.querySelectorAll('.ob-zone-grid .ob-card')].map((c) => c.dataset.zone),
+    list: [...b.querySelectorAll('.ob-zone-list li')].map((li) => li.dataset.bvid),
+  }))`);
+  check(blocks.length === tabs.length && blocks.every((b, i) => {
+    const t = tabs[i];
+    const part = pool.filter((v) => inZoneTab(v, t));
+    return b.zone === t.key && b.cards.length === Math.min(8, part.length) && b.cards.every((z) => t.zones.includes(z))
+      && JSON.stringify(b.list) === JSON.stringify(topByViews(part, 10).map((v) => v.bvid));
+  }), `each section has a block of its own videos and its most played list (${blocks.map((b) => `${b.zone} ${b.cards.length}`).join(', ')})`);
+  const blockSel = `#ob-zone-${tab.key}`;
+  await evaluate(`document.querySelector('${blockSel} [data-order="earliest"]').click()`);
+  const earliestList = await evaluate(`[...document.querySelectorAll('${blockSel} .ob-zone-list li')].map((li) => li.dataset.bvid)`);
+  check(JSON.stringify(earliestList) === JSON.stringify(earliest(inTab, 10).map((v) => v.bvid)),
+    `最早投稿 switches the ${tab.name} list to its earliest uploads`);
+  await evaluate(`document.querySelector('${blockSel} .ob-eras [data-era="early"]').click()`);
+  const earlyBlock = await evaluate(`({
+    years: [...document.querySelectorAll('${blockSel} .ob-zone-grid .ob-card')].map((c) => Number(c.dataset.year)),
+    list: [...document.querySelectorAll('${blockSel} .ob-zone-list li')].map((li) => li.dataset.bvid),
+  })`);
+  const earlyPart = inTab.filter((v) => inEra(v, 'early'));
+  check(earlyBlock.years.length === Math.min(8, earlyPart.length) && earlyBlock.years.every((y) => y <= 2011)
+    && JSON.stringify(earlyBlock.list) === JSON.stringify(earliest(earlyPart, 10).map((v) => v.bvid)),
+  `更早 narrows the ${tab.name} block to videos made by 2011 (${earlyBlock.years.length})`);
+  await shot('site-zones.png');
+
+  const firstBlock = `ob-zone-${tabs[0].key}`;
+  await evaluate(`document.querySelector('.ob-jump [data-jump="${firstBlock}"]').click()`);
   await sleep(400);
   const jumped = await evaluate(`({
-    top: Math.round(document.querySelector('#ob-rank').getBoundingClientRect().top),
+    top: Math.round(document.querySelector('#${firstBlock}').getBoundingClientRect().top),
     on: document.querySelector('.ob-jump a.ob-on')?.dataset.jump,
+    // A block near the end of the page stops short of the top once the page runs out.
+    atEnd: Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight,
   })`);
-  check(Math.abs(jumped.top) <= 2 && jumped.on === 'ob-rank', `the side links jump to a section and light it up (${jumped.top}px, ${jumped.on})`);
+  check((Math.abs(jumped.top) <= 2 || jumped.atEnd) && jumped.on === firstBlock, `the side links jump to a section and light it up (${jumped.top}px, ${jumped.on})`);
   await evaluate(`document.querySelector('.ob-tv').click()`);
   await sleep(300);
   check(await evaluate('scrollY') === 0, 'the TV in the corner goes back to the top');
@@ -255,6 +299,9 @@ try {
       jumpRow: rect('.ob-jump').width > 300 && getComputedStyle(document.querySelector('.ob-jump')).position === 'static',
       tvShown: getComputedStyle(document.querySelector('.ob-tv')).display !== 'none',
       slidesWidth: rect('.ob-slides').width,
+      zoneCards: [...document.querySelectorAll('.ob-zone')].map((b) =>
+        [...b.querySelectorAll('.ob-zone-grid .ob-card')].filter((c) => c.getBoundingClientRect().height > 0).length),
+      zoneSide: getComputedStyle(document.querySelector('.ob-zone-side')).display,
     };
   })()`);
   check(phone.scrollWidth <= phone.viewport, `the phone page fits the screen (${phone.scrollWidth}px of ${phone.viewport}px)`);
@@ -262,6 +309,8 @@ try {
     `the phone page is one line of top links, then one column of small thumbnails beside text (top bar ${phone.topbar}px, thumb ${phone.thumb}px, row ${phone.card}px)`);
   check(phone.jumpRow && !phone.tvShown && phone.slidesWidth <= phone.viewport,
     `on the phone the side links become a row of text links, the TV stays away, and the slides fit (${phone.slidesWidth}px)`);
+  check(phone.zoneCards.every((n) => n <= 4) && phone.zoneSide === 'none',
+    `on the phone each section shows at most 4 videos and no side list (${phone.zoneCards.join(', ')})`);
   check(phone.titleSize >= 15 && phone.button >= 40 && phone.searchSize >= 16,
     `phone text and buttons are big enough to read and tap (title ${phone.titleSize}px, button ${phone.button}px)`);
   const phoneCovers = await coversSettled();
