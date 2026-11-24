@@ -845,3 +845,21 @@ kill: kill 39619 failed: no such process
 ```bash
 python3 -m http.server 8766 --bind 127.0.0.1 --directory dist/site
 ```
+
+### 用户
+
+在终端运行：
+
+```bash
+python3 -m http.server 8766 --bind 127.0.0.1 --directory dist/site
+```
+
+输出：
+
+```text
+Serving HTTP on 127.0.0.1 port 8766 (http://127.0.0.1:8766/) ...
+```
+
+### Claude
+
+网站开起来了，<http://127.0.0.1:8766/> 能打开。现在看到的是之前打好的 0.5.0：按分区分的导航、分区块、每天换的强力推荐，视频还是收藏夹里那 305 个。
