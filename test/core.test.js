@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import {
   isHomePage, createPicker, yearsOf, yearTabs, topByViews, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
+  seasonOf, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
 } from '../src/core.js';
 
 let nextAid = 1;
-const video = (bvid, { score = 0, year = 2011, view = 100, mid = 1, pubdate = 1316217600 } = {}) => ({
+const video = (bvid, { score = 0, year = 2011, view = 100, mid = 1, pubdate = 1316217600, title } = {}) => ({
   bvid,
   aid: nextAid++,
   cid: 7,
-  title: `title ${bvid}`,
+  title: title ?? `title ${bvid}`,
   cover: `https://i0.hdslb.com/bfs/archive/${bvid}.jpg`,
   duration: 60,
   pubdate,
@@ -116,11 +117,11 @@ test('sparse early years share one tab', () => {
     ...many(4, 'c', { year: 2009 }), ...many(2, 'd', { year: 2010 }),
   ];
   assert.deepEqual(yearTabs(pool), [
-    { key: 'early', label: '更早', years: [2005, 2008] },
-    { key: '2009', label: '2009', years: [2009] },
-    { key: '2010', label: '2010', years: [2010] },
+    { key: 'early', label: '更早', years: [2005, 2008], count: 2 },
+    { key: '2009', label: '2009', years: [2009], count: 4 },
+    { key: '2010', label: '2010', years: [2010], count: 2 },
   ]);
-  assert.deepEqual(yearTabs(many(4, 'e', { year: 2011 })), [{ key: '2011', label: '2011', years: [2011] }]);
+  assert.deepEqual(yearTabs(many(4, 'e', { year: 2011 })), [{ key: '2011', label: '2011', years: [2011], count: 4 }]);
   assert.deepEqual(yearTabs([video('f', { year: 2011 })]).map((t) => t.key), ['2011']);
 });
 
@@ -163,4 +164,76 @@ test('covers are resized by the image server only when it is Bilibili\'s', () =>
   assert.equal(coverUrl('https://i0.hdslb.com/bfs/archive/x.jpg', 320, 240), 'https://i0.hdslb.com/bfs/archive/x.jpg@320w_240h_1c.webp');
   assert.equal(coverUrl('https://example.com/x.jpg', 320, 240), 'https://example.com/x.jpg');
   assert.equal(coverUrl('', 320, 240), '');
+});
+
+// Seconds since the epoch for a date and time in China.
+const cst = (iso) => Date.parse(`${iso}+08:00`) / 1000;
+
+test('seasons follow the months in China', () => {
+  assert.equal(seasonOf(new Date('2026-03-01T00:00:00+08:00')), 'spring');
+  assert.equal(seasonOf(new Date('2026-08-31T23:00:00+08:00')), 'summer');
+  assert.equal(seasonOf(new Date('2026-11-25T12:00:00+08:00')), 'autumn');
+  assert.equal(seasonOf(new Date('2026-12-01T00:30:00+08:00')), 'winter');
+  // Still 31 May in UTC, already June in China.
+  assert.equal(seasonOf(new Date('2026-05-31T17:00:00Z')), 'summer');
+});
+
+test('this day in earlier years: closest day first, widening only when short', () => {
+  const now = new Date('2026-11-25T12:00:00+08:00');
+  const pool = [
+    video('same-day', { pubdate: cst('2011-11-25T20:00:00') }),
+    video('two-days', { year: 2015, pubdate: cst('2015-11-23T08:00:00') }),
+    video('ten-days', { year: 2012, pubdate: cst('2012-12-05T08:00:00') }),
+    video('this-year', { year: 2026, pubdate: cst('2026-11-24T08:00:00') }),
+    video('far', { year: 2013, pubdate: cst('2013-06-01T08:00:00') }),
+    video('re-upload', { year: 2009, pubdate: cst('2021-11-25T08:00:00') }),
+  ];
+  assert.deepEqual(onThisDay(pool, now, 2).map((x) => [x.video.bvid, x.yearsAgo, x.days]),
+    [['same-day', 15, 0], ['two-days', 11, 2]]);
+  // Needing three widens the window to half a month. Uploads from 2018 on
+  // (this year's, a re-upload's) never count.
+  assert.deepEqual(ids(onThisDay(pool, now, 3).map((x) => x.video)), ['same-day', 'two-days', 'ten-days']);
+  assert.deepEqual(ids(onThisDay(pool, now, 9).map((x) => x.video)), ['same-day', 'two-days', 'ten-days']);
+});
+
+test('this day wraps around the turn of the year', () => {
+  const now = new Date('2027-01-02T09:00:00+08:00');
+  // 31 December 2012 is two days from 2 January.
+  const pool = [video('nye', { year: 2012, pubdate: cst('2012-12-31T21:00:00') })];
+  assert.deepEqual(onThisDay(pool, now, 1).map((x) => [x.video.bvid, x.days]), [['nye', 2]]);
+});
+
+test('tags come from the words in 【】 and [] that several titles share', () => {
+  const titled = (bvid, title) => video(bvid, { title });
+  const pool = [
+    titled('a', '【实况】坑爹游戏 Part1'),
+    titled('b', '【逆风笑丨实况】躲猫猫'),
+    titled('c', '[搬运]老广告【实况】'),
+    titled('d', '[搬运] 第二弹 [52]【52集全】【第一部】【3P】'),
+    titled('e', '【逆风笑】又一个'),
+    titled('f', '没有括号的标题'),
+  ];
+  assert.deepEqual(titleTags(pool, 10), [
+    { word: '实况', count: 3 }, { word: '搬运', count: 2 }, { word: '逆风笑', count: 2 },
+  ]);
+  assert.deepEqual(titleTags(pool, 1), [{ word: '实况', count: 3 }]);
+  assert.equal(hasTag(pool[1], '逆风笑'), true);
+  assert.equal(hasTag(pool[5], '实况'), false);
+});
+
+test('featured videos are the best scored, in random order among equals', () => {
+  const pool = [video('a', { score: 1 }), video('b', { score: 2 }), video('c', { score: 2 }), video('d', { score: 0 })];
+  assert.deepEqual(ids(featured(pool, 3, seq(0.5, 0.9, 0.1, 0.3))), ['c', 'b', 'a']);
+  assert.deepEqual(ids(featured(pool, 2, seq(0.5, 0.1, 0.9, 0.3))), ['b', 'c']);
+});
+
+test('a lucky pick is any video in the pool', () => {
+  const pool = many(4, 'l');
+  assert.equal(pickRandom(pool, () => 0).bvid, 'l0');
+  assert.equal(pickRandom(pool, () => 0.99).bvid, 'l3');
+});
+
+test('pool numbers count every video and find the earliest year', () => {
+  const pool = [video('a', { year: 2011 }), video('b', { year: null, pubdate: cst('2009-07-01T00:00:00') }), video('c', { year: 2008 })];
+  assert.deepEqual(poolStats(pool), { count: 3, firstYear: 2008 });
 });

@@ -7,7 +7,7 @@
 // Bilibili's image servers, as on any Bilibili page.
 import { pageHtml, startPage, bilibiliLinks, storageGet, storageSet } from './page.js';
 
-/* global POOL, STYLE, LOGO, FAVICON */
+/* global POOL, STYLE, LOGO, TV, FAVICON */
 const BYPASS_KEY = 'old-bilibili:bypass-until';
 
 function takeOver() {
@@ -21,6 +21,7 @@ function takeOver() {
     : `<a href="https://passport.bilibili.com/login" target="_blank">登录</a>|`;
   const body = pageHtml(POOL, {
     logo: LOGO,
+    tv: TV,
     topLeft: '<a href="#" data-action="modern">新版首页</a>',
     topRight: userLinks + bilibiliLinks(),
   });

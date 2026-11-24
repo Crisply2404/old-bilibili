@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 66" width="72" height="66" aria-hidden="true">
+  <!-- An old wooden-cabinet TV showing the colour bars stations put up when
+       nothing was on. It sits in the corner and takes the page back to the
+       top. Hovering swaps the bars for an arrow. -->
+  <defs>
+    <linearGradient id="ob-tv-wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c98a4f"/>
+      <stop offset="1" stop-color="#8a5228"/>
+    </linearGradient>
+    <linearGradient id="ob-tv-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9e4da"/>
+      <stop offset="1" stop-color="#bdb5a6"/>
+    </linearGradient>
+    <linearGradient id="ob-tv-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="ob-tv-screen">
+      <rect x="9" y="11" width="38" height="40" rx="7"/>
+    </clipPath>
+  </defs>
+  <path d="M14 56l-4 8M58 56l4 8" stroke="#5b3518" stroke-width="3" stroke-linecap="round"/>
+  <rect x="2" y="4" width="68" height="54" rx="6" fill="url(#ob-tv-wood)" stroke="#4e2c12" stroke-width="2"/>
+  <path d="M6 9h60M6 15h60M6 49h60" stroke="#fff" stroke-opacity="0.12"/>
+  <rect x="6" y="8" width="44" height="46" rx="5" fill="#3a2414"/>
+  <g clip-path="url(#ob-tv-screen)">
+    <g class="ob-tv-bars">
+      <rect x="9" y="11" width="6" height="40" fill="#f4f4f4"/>
+      <rect x="14.4" y="11" width="6" height="40" fill="#f2e21c"/>
+      <rect x="19.8" y="11" width="6" height="40" fill="#27d6e0"/>
+      <rect x="25.2" y="11" width="6" height="40" fill="#2fcb3a"/>
+      <rect x="30.6" y="11" width="6" height="40" fill="#d63ad1"/>
+      <rect x="36" y="11" width="6" height="40" fill="#e2302c"/>
+      <rect x="41.4" y="11" width="6" height="40" fill="#2a3ad8"/>
+      <rect x="9" y="43" width="38" height="8" fill="#1b1b1b"/>
+    </g>
+    <g class="ob-tv-top">
+      <rect x="9" y="11" width="38" height="40" fill="#123a5c"/>
+      <path d="M28 20l10 11h-6.5v11h-7V31H18z" fill="#fff"/>
+    </g>
+    <rect x="9" y="11" width="38" height="40" fill="url(#ob-tv-glass)"/>
+  </g>
+  <rect x="9" y="11" width="38" height="40" rx="7" fill="none" stroke="#120a04" stroke-width="1.5"/>
+  <rect x="53" y="8" width="13" height="46" rx="2" fill="url(#ob-tv-panel)" stroke="#6b5a45"/>
+  <circle cx="59.5" cy="16" r="4" fill="#4a4a4a" stroke="#222"/>
+  <path d="M59.5 12.5v3" stroke="#ddd" stroke-width="1.2"/>
+  <circle cx="59.5" cy="27" r="4" fill="#4a4a4a" stroke="#222"/>
+  <path d="M56.6 25.5l2.4 1.4" stroke="#ddd" stroke-width="1.2"/>
+  <path d="M55.5 36h8M55.5 39h8M55.5 42h8M55.5 45h8" stroke="#7d6b55" stroke-width="1.2"/>
+  <circle cx="59.5" cy="50" r="1.6" fill="#e23b3b"/>
+</svg>

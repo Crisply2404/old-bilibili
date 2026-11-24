@@ -2,16 +2,26 @@
 // The userscript draws it over Bilibili's homepage and the website draws it
 // on a page of its own; they pass in different top bars and share the rest.
 //
+// The page is laid out the way Bilibili's homepage was around 2012–2016: a
+// header that changes with the seasons, year tabs with counts, a notice bar,
+// a first screen of 强力推荐 slides and 那年今日, the recommendation grid,
+// and a side column of ranking, tags and uploaders.
+//
 // Every video links to its page on Bilibili; nothing is played here. Covers
 // come from Bilibili's image servers, requested without a Referer so they
 // load on any site.
 import {
   createPicker, yearTabs, topByViews, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
+  seasonOf, SEASON_NAMES, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
 } from './core.js';
+import { NOTICES, TAGLINES, SEARCH_HINTS } from './words.js';
 
 const SEEN_KEY = 'old-bilibili:seen';
 const BATCH = 20;
+const SLIDES = 5;
+const THIS_DAY = 4;
+const TAGS = 20;
 const REPO = 'https://github.com/Crisply2404/old-bilibili';
 
 export function storageGet(storage, key) {
@@ -38,48 +48,119 @@ export function bilibiliLinks() {
     <a href="https://member.bilibili.com/platform/upload/video/frame" target="_blank">投稿</a>`;
 }
 
+// A die with five pips, for 手气不错.
+const DIE = `<svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><rect x=".5" y=".5" width="12" height="12" rx="2.5" fill="#fff" stroke="#a86a00"/><g fill="#c0392b"><circle cx="3.6" cy="3.6" r="1.2"/><circle cx="9.4" cy="3.6" r="1.2"/><circle cx="6.5" cy="6.5" r="1.2"/><circle cx="3.6" cy="9.4" r="1.2"/><circle cx="9.4" cy="9.4" r="1.2"/></g></svg>`;
+
+const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+
 /**
  * The page's markup, to go inside <body>. `topLeft` and `topRight` are HTML
- * for the two ends of the top bar; `logo` is the logo's SVG markup.
+ * for the two ends of the top bar; `logo` and `tv` are SVG markup.
  */
-export function pageHtml(pool, { logo, topLeft, topRight }) {
-  const tabLinks = yearTabs(pool).map((t) => `<a href="#${t.key}" data-tab="${t.key}">${t.label}</a>`).join('');
+export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), random = Math.random }) {
+  const season = seasonOf(now);
+  const stats = poolStats(pool);
+  const notice = NOTICES[0];
+  const tabLinks = yearTabs(pool)
+    .map((t) => `<a href="#${t.key}" data-tab="${t.key}">${t.label}<em>${t.count}</em></a>`).join('');
+  const tags = titleTags(pool, TAGS);
+  const most = tags[0]?.count ?? 1;
+  const tagLinks = tags.map(({ word, count }, i) => {
+    const size = count >= most * 0.6 ? 3 : count >= most * 0.3 ? 2 : 1;
+    return `<a class="ob-tag ob-tag-c${i % 5} ob-tag-s${size}" href="#tag=${encodeURIComponent(word)}">${escapeHtml(word)}</a>`;
+  }).join('');
+  const today = onThisDay(pool, now, THIS_DAY);
+
   return `
 <div class="ob-topbar"><div class="ob-wrap"><span>${topLeft}</span><span>${topRight}</span></div></div>
-<div class="ob-header"><div class="ob-wrap">
+<div class="ob-header" data-season="${season}"><div class="ob-wrap">
   <a class="ob-logo" href="#" title="old bilibili">${logo}</a>
-  <form class="ob-search" action="https://search.bilibili.com/all" method="get" target="_blank" role="search">
-    <input name="keyword" autocomplete="off" aria-label="搜索 B 站"><button type="submit">搜索</button>
-  </form>
+  <span class="ob-season" title="${SEASON_NAMES[season]}">${SEASON_NAMES[season]}</span>
+  <div class="ob-tools">
+    <form class="ob-search" action="https://search.bilibili.com/all" method="get" target="_blank" role="search">
+      <input name="keyword" autocomplete="off" aria-label="搜索 B 站" placeholder="${escapeHtml(pick(SEARCH_HINTS, random))}"><button type="submit">搜索</button>
+    </form>
+    <a class="ob-lucky" href="https://www.bilibili.com/" target="_blank" data-action="lucky" title="随机打开一个老视频">${DIE}手气不错</a>
+  </div>
 </div></div>
 <div class="ob-nav"><div class="ob-wrap"><a href="#">首页</a>${tabLinks}</div></div>
+<div class="ob-notice"><div class="ob-wrap">
+  <span class="ob-notice-label">公告</span>
+  <span class="ob-notice-text">${noticeHtml(notice)}</span>
+  <span class="ob-notice-stats">收录 <b>${stats.count}</b> 个老视频${stats.firstYear ? `，最早的来自 <b>${stats.firstYear}</b> 年` : ''}，你翻过 <b class="ob-seen-count">0</b> 个</span>
+</div></div>
+<div class="ob-jump">
+  <a href="#" data-action="lucky" class="ob-jump-lucky">手气不错</a>
+  <a href="#" data-jump="ob-today">今日</a>
+  <a href="#" data-jump="ob-recommend">推荐</a>
+  <a href="#" data-jump="ob-rank">排行</a>
+  <a href="#" data-jump="ob-tags">TAG</a>
+  <a href="#" data-jump="ob-ups">UP主</a>
+  <a href="#" data-action="top" class="ob-jump-top">顶部</a>
+</div>
 <div class="ob-wrap ob-main">
   <div class="ob-content">
-    <div class="ob-box">
-      <div class="ob-box-title"><h2>推荐视频</h2><a href="#" data-action="more">换一批</a></div>
+    <div class="ob-first">
+      <div class="ob-box ob-featured">
+        <div class="ob-box-title"><h2>强力推荐<span class="ob-en">Featured</span></h2></div>
+        <div class="ob-slides">
+          ${featured(pool, SLIDES, random).map(slide).join('')}
+          <span class="ob-slide-nums">${Array.from({ length: Math.min(SLIDES, pool.length) }, (_, i) =>
+            `<button type="button" data-slide="${i}"${i === 0 ? ' class="ob-on"' : ''}>${i + 1}</button>`).join('')}</span>
+        </div>
+      </div>
+      <div class="ob-box ob-today" id="ob-today">
+        <div class="ob-box-title"><h2>那年今日<span class="ob-en">This Day</span></h2></div>
+        <ul class="ob-today-list">${today.length ? today.map(todayItem).join('') : '<li class="ob-empty">往年这些天没有收录的视频。</li>'}</ul>
+      </div>
+    </div>
+    <div class="ob-box ob-recommend" id="ob-recommend">
+      <div class="ob-box-title">
+        <h2><span class="ob-view-name">推荐视频</span><span class="ob-en">Recommend</span></h2>
+        <span class="ob-tagline"></span>
+        <a class="ob-more" href="#" data-action="more">换一批</a>
+      </div>
       <ul class="ob-grid"></ul>
       <div class="ob-more-row"><button class="ob-btn" type="button" data-action="more">换一批</button></div>
     </div>
   </div>
   <div class="ob-side">
-    <div class="ob-box">
-      <div class="ob-box-title"><h2>排行</h2></div>
+    <div class="ob-box" id="ob-rank">
+      <div class="ob-box-title"><h2>排行<span class="ob-en">Ranking</span></h2></div>
       <ol class="ob-rank">${topByViews(pool, 10).map(rankItem).join('')}</ol>
     </div>
-    <div class="ob-box">
-      <div class="ob-box-title"><h2>UP主</h2></div>
+    <div class="ob-box" id="ob-tags">
+      <div class="ob-box-title"><h2>热门TAG<span class="ob-en">Tags</span></h2></div>
+      <div class="ob-tags">${tagLinks || '<span class="ob-empty">还没有</span>'}</div>
+    </div>
+    <div class="ob-box" id="ob-ups">
+      <div class="ob-box-title"><h2>UP主<span class="ob-en">Uploaders</span></h2></div>
       <ul class="ob-ups">${topUploaders(pool, 16).map(uploader).join('')}</ul>
     </div>
   </div>
 </div>
 <div class="ob-footer"><div class="ob-wrap">
-  <p>非官方页面，与哔哩哔哩无关。视频都在 B 站播放，版权归原作者。</p>
-  <p>old bilibili · <a href="${REPO}" target="_blank">GitHub</a> · <a href="${REPO}/issues/new" target="_blank">申请下架</a> · <a href="#" data-action="top">返回顶部</a></p>
-</div></div>`;
+  <div class="ob-footer-cols">
+    <dl><dt>old bilibili</dt>
+      <dd><a href="${REPO}" target="_blank">源代码</a></dd>
+      <dd><a href="${REPO}/issues" target="_blank">反馈问题</a></dd>
+      <dd><a href="${REPO}/issues/new" target="_blank">申请下架</a></dd></dl>
+    <dl><dt>去 B 站</dt>
+      <dd><a href="https://www.bilibili.com/" target="_blank">主站</a></dd>
+      <dd><a href="https://www.bilibili.com/v/popular/rank/all" target="_blank">排行榜</a></dd>
+      <dd><a href="https://www.bilibili.com/history" target="_blank">历史记录</a></dd></dl>
+    <dl><dt>这一页</dt>
+      <dd><a href="#" data-action="lucky">手气不错</a></dd>
+      <dd><a href="#" data-action="top">返回顶部</a></dd></dl>
+  </div>
+  <p>声明：本站不存放、不播放任何视频，所有视频都链接到哔哩哔哩播放，版权归原作者。</p>
+  <p>非官方页面，与哔哩哔哩无关。old bilibili</p>
+</div></div>
+<a class="ob-tv" href="#" data-action="top" title="回到顶部">${tv}</a>`;
 }
 
-/** Fills the grid and wires up the tabs and buttons of a page drawn by pageHtml. */
-export function startPage(root, pool) {
+/** Fills the grid and wires up the tabs, slides and buttons of a page drawn by pageHtml. */
+export function startPage(root, pool, { random = Math.random } = {}) {
   const tabs = yearTabs(pool);
   const loadSeen = () => {
     try {
@@ -89,74 +170,204 @@ export function startPage(root, pool) {
       return [];
     }
   };
+  const seenCount = root.querySelector('.ob-seen-count');
   const picker = createPicker(pool, {
     seen: loadSeen(),
-    onSeen: (list) => storageSet(localStorage, SEEN_KEY, JSON.stringify(list)),
+    random,
+    onSeen: (list) => {
+      storageSet(localStorage, SEEN_KEY, JSON.stringify(list));
+      seenCount.textContent = list.length;
+    },
   });
 
   const grid = root.querySelector('.ob-grid');
-  const heading = root.querySelector('.ob-content h2');
+  // The home view leaves out the videos already up in the 强力推荐 slides.
+  const inSlides = new Set([...root.querySelectorAll('.ob-slide')].map((a) => a.dataset.bvid));
+  const viewName = root.querySelector('.ob-view-name');
+  const tagline = root.querySelector('.ob-tagline');
+  const recommend = root.querySelector('.ob-recommend');
 
-  // The selected year tab lives in the URL (#2011, #early), so the back
-  // button and bookmarks work the way they did on old sites.
-  const currentTab = () => tabs.find((t) => t.key === location.hash.slice(1)) ?? null;
+  // The view lives in the URL (#2011, #early, #tag=实况), so the back button
+  // and bookmarks work the way they did on old sites.
+  const currentView = () => {
+    let hash = location.hash.slice(1);
+    try {
+      hash = decodeURIComponent(hash);
+    } catch {
+      // A hand-typed, half-encoded hash: use it as it is.
+    }
+    if (hash.startsWith('tag=') && hash.length > 4) return { tag: hash.slice(4) };
+    const tab = tabs.find((t) => t.key === hash);
+    return tab ? { tab } : {};
+  };
 
   function showBatch() {
-    const tab = currentTab();
-    const videos = picker.next(BATCH, tab ? (v) => tab.years.includes(v.year) : undefined);
-    grid.innerHTML = videos.map(card).join('');
+    const { tab, tag } = currentView();
+    const include = tab ? (v) => tab.years.includes(v.year) : tag ? (v) => hasTag(v, tag) : (v) => !inSlides.has(v.bvid);
+    grid.innerHTML = picker.next(BATCH, include).map(card).join('') || '<li class="ob-empty">没有找到这样的视频。</li>';
+    tagline.textContent = pick(TAGLINES, random);
   }
 
   function showView() {
-    const tab = currentTab();
-    heading.textContent = !tab ? '推荐视频' : tab.key === 'early' ? '更早的视频' : `${tab.label}年的视频`;
+    const { tab, tag } = currentView();
+    viewName.textContent = tab ? (tab.key === 'early' ? '更早的视频' : `${tab.label}年的视频`) : tag ? `带「${tag}」的视频` : '推荐视频';
     for (const a of root.querySelectorAll('.ob-nav a')) {
-      a.classList.toggle('ob-on', (a.dataset.tab ?? null) === (tab?.key ?? null));
+      a.classList.toggle('ob-on', !tag && (a.dataset.tab ?? null) === (tab?.key ?? null));
     }
     showBatch();
   }
 
+  const slides = startSlides(root.querySelector('.ob-slides'));
+  startNotices(root.querySelector('.ob-notice-text'));
+  startJumpHighlight(root);
+
   root.addEventListener('click', (e) => {
-    const action = e.target.closest('[data-action]')?.dataset.action;
+    const target = e.target.closest('[data-action], [data-jump], [data-slide]');
+    if (!target) return;
+    const { action, jump, slide } = target.dataset;
     if (action === 'more') {
       e.preventDefault();
       showBatch();
-      root.querySelector('.ob-content').scrollIntoView({ block: 'start' });
+      recommend.scrollIntoView({ block: 'start' });
     } else if (action === 'top') {
       e.preventDefault();
       window.scrollTo(0, 0);
+    } else if (action === 'lucky') {
+      // Point the link at a random video just before the browser follows it.
+      target.href = videoUrl(pickRandom(pool, random));
+      target.target = '_blank';
+    } else if (jump) {
+      e.preventDefault();
+      root.querySelector(`#${jump}`)?.scrollIntoView({ block: 'start' });
+    } else if (slide !== undefined) {
+      slides.show(Number(slide));
     }
   });
+
   // A cover that fails at the resized size falls back to the original image;
   // if that fails too, the frame shows a "no cover" placeholder instead.
   root.addEventListener('error', (e) => {
     const img = e.target;
-    if (!(img instanceof HTMLImageElement) || !img.closest('.ob-thumb')) return;
+    const frame = img instanceof HTMLImageElement && img.closest('.ob-thumb, .ob-slide');
+    if (!frame) return;
     if (img.dataset.fallback && img.src !== img.dataset.fallback) {
       img.src = img.dataset.fallback;
     } else {
-      img.closest('.ob-thumb').classList.add('ob-nocover');
+      frame.classList.add('ob-nocover');
     }
   }, true);
-  window.addEventListener('hashchange', showView);
-  showView();
+
+  // Changing the view from the tabs or the tag list shows the new videos;
+  // 首页 goes back to the top.
+  const showViewAndScroll = () => {
+    showView();
+    if (location.hash.length > 1) recommend.scrollIntoView({ block: 'start' });
+    else window.scrollTo(0, 0);
+  };
+  window.addEventListener('hashchange', showViewAndScroll);
+  if (location.hash.length > 1) showViewAndScroll();
+  else showView();
+}
+
+/** The 强力推荐 slides: one at a time, the next every few seconds unless the pointer rests on them. */
+function startSlides(box) {
+  const items = [...box.querySelectorAll('.ob-slide')];
+  const nums = [...box.querySelectorAll('.ob-slide-nums button')];
+  let current = 0;
+  let paused = false;
+  const show = (i) => {
+    current = (i + items.length) % items.length;
+    items.forEach((el, j) => el.classList.toggle('ob-on', j === current));
+    nums.forEach((el, j) => el.classList.toggle('ob-on', j === current));
+  };
+  box.addEventListener('mouseenter', () => { paused = true; });
+  box.addEventListener('mouseleave', () => { paused = false; });
+  if (items.length > 1) {
+    setInterval(() => {
+      if (!paused && !document.hidden) show(current + 1);
+    }, 5000);
+  }
+  return { show };
+}
+
+/** The notice bar shows one notice at a time and moves on every few seconds. */
+function startNotices(el) {
+  if (NOTICES.length < 2) return;
+  let i = 0;
+  setInterval(() => {
+    if (document.hidden || el.matches(':hover')) return;
+    i = (i + 1) % NOTICES.length;
+    el.innerHTML = noticeHtml(NOTICES[i]);
+  }, 6000);
+}
+
+/** The side links light up the section the page is scrolled to. */
+function startJumpHighlight(root) {
+  const links = [...root.querySelectorAll('.ob-jump [data-jump]')];
+  let queued = false;
+  const update = () => {
+    queued = false;
+    let active = null;
+    for (const a of links) {
+      const section = root.querySelector(`#${a.dataset.jump}`);
+      if (section && section.getBoundingClientRect().top <= 140) active = a;
+    }
+    for (const a of links) a.classList.toggle('ob-on', a === active);
+  };
+  window.addEventListener('scroll', () => {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(update);
+    }
+  }, { passive: true });
+  update();
+}
+
+function noticeHtml({ date, text }) {
+  return `<span class="ob-notice-date">[${escapeHtml(date.slice(5))}]</span>${escapeHtml(text)}`;
 }
 
 function videoUrl(v) {
   return `https://www.bilibili.com/video/${v.bvid}`;
 }
 
+function cover(v, width, height) {
+  return `<img src="${escapeHtml(coverUrl(v.cover, width, height))}" data-fallback="${escapeHtml(v.cover)}" alt="" decoding="async" referrerpolicy="no-referrer">`;
+}
+
 function card(v) {
   const title = escapeHtml(v.title);
   return `<li class="ob-card" data-bvid="${v.bvid}" data-year="${v.year ?? ''}">
   <a class="ob-thumb" href="${videoUrl(v)}" target="_blank">
-    <img src="${escapeHtml(coverUrl(v.cover, 320, 240))}" data-fallback="${escapeHtml(v.cover)}" alt="" decoding="async" referrerpolicy="no-referrer">
+    ${cover(v, 320, 240)}
     <span class="ob-dur">${formatDuration(v.duration)}</span>
   </a>
   <a class="ob-title" href="${videoUrl(v)}" target="_blank" title="${title}">${title}</a>
   <div class="ob-meta">UP: <a href="https://space.bilibili.com/${v.owner.mid}" target="_blank">${escapeHtml(v.owner.name)}</a></div>
   <div class="ob-meta">播放:<b>${formatCount(v.stat?.view)}</b> 弹幕:<b>${formatCount(v.stat?.danmaku)}</b></div>
   <div class="ob-meta">${dateLabel(v)}</div>
+</li>`;
+}
+
+function slide(v, i) {
+  return `<a class="ob-slide${i === 0 ? ' ob-on' : ''}" href="${videoUrl(v)}" target="_blank" data-bvid="${v.bvid}">
+  ${cover(v, 480, 360)}
+  <span class="ob-ribbon">精选</span>
+  <span class="ob-slide-title">${escapeHtml(v.title)}</span>
+</a>`;
+}
+
+function todayItem({ video: v, yearsAgo, days }) {
+  const title = escapeHtml(v.title);
+  const uploaded = new Date(v.pubdate * 1000);
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric' }).formatToParts(uploaded);
+  const get = (type) => parts.find((p) => p.type === type).value;
+  const when = days === 0 ? '的今天' : `的${get('month')}月${get('day')}日`;
+  return `<li class="ob-card" data-bvid="${v.bvid}">
+  <a class="ob-thumb" href="${videoUrl(v)}" target="_blank">${cover(v, 160, 120)}<span class="ob-dur">${formatDuration(v.duration)}</span></a>
+  <a class="ob-title" href="${videoUrl(v)}" target="_blank" title="${title}">${title}</a>
+  <div class="ob-meta ob-ago"><b>${yearsAgo}</b> 年前${when}</div>
+  <div class="ob-meta">UP: <a href="https://space.bilibili.com/${v.owner.mid}" target="_blank">${escapeHtml(v.owner.name)}</a></div>
 </li>`;
 }
 

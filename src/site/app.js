@@ -3,9 +3,10 @@
 // site can be added to a phone's home screen and opens without a network.
 import { pageHtml, startPage, bilibiliLinks } from '../page.js';
 
-/* global POOL, LOGO */
+/* global POOL, LOGO, TV */
 document.body.innerHTML = pageHtml(POOL, {
   logo: LOGO,
+  tv: TV,
   topLeft: '<a href="https://www.bilibili.com/" target="_blank">哔哩哔哩主站</a>',
   topRight: bilibiliLinks(),
 });

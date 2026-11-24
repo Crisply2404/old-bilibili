@@ -6,6 +6,9 @@
 // to Bilibili, that covers load without sending a Referer, that no Bilibili
 // API is called, that "换一批" and the year tabs work, that the site can be
 // installed and opens offline, and that the phone layout fits the screen.
+// Also checks the parts around the grid: the season, the year counts, the
+// notice bar, the 强力推荐 slides, 那年今日, the tags, 手气不错, the side
+// links and the TV in the corner.
 //
 // Usage: node scripts/check-site.mjs [--site dist/site] [--pool pool/local/pool.json] [--shots <dir>]
 import { createServer } from 'node:http';
@@ -14,6 +17,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { launch, checker, watchdog, sleep } from './lib/chrome.mjs';
+import { seasonOf, yearTabs, onThisDay, titleTags, hasTag } from '../src/core.js';
 
 const { values } = parseArgs({
   options: {
@@ -136,6 +140,67 @@ try {
   check(yearCards.length === Math.min(20, expected) && yearCards.every((c) => c.year === year),
     `the ${year} tab shows only ${year} videos (${yearCards.length} of ${expected})`);
   await evaluate(`location.hash = ''`);
+  await sleep(300);
+
+  // The parts around the grid.
+  const around = await evaluate(`({
+    season: document.querySelector('.ob-header').dataset.season,
+    counts: Object.fromEntries([...document.querySelectorAll('.ob-nav a[data-tab]')].map((a) => [a.dataset.tab, Number(a.querySelector('em')?.textContent)])),
+    notice: document.querySelector('.ob-notice-text').textContent.trim(),
+    poolCount: Number(document.querySelector('.ob-notice-stats b').textContent),
+    slides: [...document.querySelectorAll('.ob-slide')].map((a) => a.dataset.bvid),
+    shownSlides: document.querySelectorAll('.ob-slide.ob-on').length,
+    today: [...document.querySelectorAll('.ob-today-list .ob-card')].map((li) => li.dataset.bvid),
+    tags: [...document.querySelectorAll('.ob-tag')].map((a) => decodeURIComponent(a.getAttribute('href').slice(5))),
+    grid: [...document.querySelectorAll('.ob-grid .ob-card')].map((li) => li.dataset.bvid),
+  })`);
+  check(around.season === seasonOf(new Date()), `the header shows this season (${around.season})`);
+  check(yearTabs(pool).every((t) => around.counts[t.key] === t.count), 'each year tab shows how many videos it holds');
+  check(around.notice.length > 5 && around.poolCount === pool.length, `the notice bar shows a notice and the pool size (${around.poolCount})`);
+  const best = Math.max(...pool.map((v) => v.score ?? 0));
+  check(around.slides.length === Math.min(5, pool.length) && around.shownSlides === 1
+    && around.slides.every((id) => (pool.find((v) => v.bvid === id)?.score ?? -1) === best || pool.filter((v) => (v.score ?? 0) === best).length < 5),
+    `强力推荐 shows ${around.slides.length} of the best-scored videos, one at a time`);
+  check(!around.grid.some((id) => around.slides.includes(id)), 'the home grid leaves out the videos in the slides');
+  await evaluate(`document.querySelector('.ob-slide-nums button[data-slide="2"]').click()`);
+  const slideNow = await evaluate(`document.querySelector('.ob-slide.ob-on').dataset.bvid`);
+  check(slideNow === around.slides[2], 'clicking a slide number shows that slide');
+  const expectedToday = onThisDay(pool, new Date(), 4).map((x) => x.video.bvid);
+  check(JSON.stringify(around.today) === JSON.stringify(expectedToday), `那年今日 lists the old uploads closest to today (${around.today.length})`);
+  check(JSON.stringify(around.tags) === JSON.stringify(titleTags(pool, 20).map((t) => t.word)), `the tag list comes from the titles (${around.tags.length} tags)`);
+  if (around.tags.length) {
+    const word = around.tags[0];
+    await evaluate(`document.querySelector('.ob-tag').click()`);
+    await sleep(300);
+    const tagView = await evaluate(`({
+      name: document.querySelector('.ob-view-name').textContent,
+      ids: [...document.querySelectorAll('.ob-grid .ob-card')].map((li) => li.dataset.bvid),
+    })`);
+    const matching = pool.filter((v) => hasTag(v, word)).length;
+    check(tagView.name === `带「${word}」的视频` && tagView.ids.length === Math.min(20, matching)
+      && tagView.ids.every((id) => hasTag(pool.find((v) => v.bvid === id), word)),
+    `clicking the tag 「${word}」 shows only videos with it in the title (${tagView.ids.length})`);
+    await evaluate(`location.hash = ''`);
+    await sleep(300);
+  }
+  const lucky = await evaluate(`(() => {
+    // Keep the browser from following the link; only where it points matters.
+    window.addEventListener('click', (e) => e.preventDefault(), { once: true });
+    const a = document.querySelector('.ob-lucky');
+    a.click();
+    return a.href;
+  })()`);
+  check(pool.some((v) => lucky === `https://www.bilibili.com/video/${v.bvid}`), '手气不错 opens a video from the pool');
+  await evaluate(`document.querySelector('.ob-jump [data-jump="ob-rank"]').click()`);
+  await sleep(400);
+  const jumped = await evaluate(`({
+    top: Math.round(document.querySelector('#ob-rank').getBoundingClientRect().top),
+    on: document.querySelector('.ob-jump a.ob-on')?.dataset.jump,
+  })`);
+  check(Math.abs(jumped.top) <= 2 && jumped.on === 'ob-rank', `the side links jump to a section and light it up (${jumped.top}px, ${jumped.on})`);
+  await evaluate(`document.querySelector('.ob-tv').click()`);
+  await sleep(300);
+  check(await evaluate('scrollY') === 0, 'the TV in the corner goes back to the top');
 
   // Installing to the home screen, and opening without a network.
   const manifest = await send('Page.getAppManifest');
@@ -187,11 +252,16 @@ try {
       titleSize: parseFloat(getComputedStyle(title).fontSize),
       button: rect('.ob-btn').height,
       searchSize: parseFloat(getComputedStyle(document.querySelector('.ob-search input')).fontSize),
+      jumpRow: rect('.ob-jump').width > 300 && getComputedStyle(document.querySelector('.ob-jump')).position === 'static',
+      tvShown: getComputedStyle(document.querySelector('.ob-tv')).display !== 'none',
+      slidesWidth: rect('.ob-slides').width,
     };
   })()`);
   check(phone.scrollWidth <= phone.viewport, `the phone page fits the screen (${phone.scrollWidth}px of ${phone.viewport}px)`);
   check(phone.topbar <= 32 && phone.thumb < 120 && phone.card > 300,
     `the phone page is one line of top links, then one column of small thumbnails beside text (top bar ${phone.topbar}px, thumb ${phone.thumb}px, row ${phone.card}px)`);
+  check(phone.jumpRow && !phone.tvShown && phone.slidesWidth <= phone.viewport,
+    `on the phone the side links become a row of text links, the TV stays away, and the slides fit (${phone.slidesWidth}px)`);
   check(phone.titleSize >= 15 && phone.button >= 40 && phone.searchSize >= 16,
     `phone text and buttons are big enough to read and tap (title ${phone.titleSize}px, button ${phone.button}px)`);
   const phoneCovers = await coversSettled();

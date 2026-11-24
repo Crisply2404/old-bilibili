@@ -41,8 +41,84 @@ h2 { margin: 0; font-size: 14px; }
 .ob-header .ob-wrap { position: relative; height: 118px; }
 .ob-logo { position: absolute; left: 6px; top: 8px; display: block; }
 .ob-logo svg { display: block; }
-.ob-search {
+/* The season badge beside the logo, and the sky behind it. Summer is the
+   sky above; the other seasons repaint it. */
+.ob-season {
+  position: absolute; left: 290px; top: 16px;
+  width: 42px; height: 42px; border-radius: 50%;
+  border: 3px solid #fff; box-shadow: 1px 2px 3px rgba(0,0,0,.25);
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), transparent 45%), #2fb4e9;
+  color: #fff; font: bold 24px/42px "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif; text-align: center;
+  text-shadow: 0 1px 2px rgba(0,0,0,.3);
+  transform: rotate(-10deg);
+}
+.ob-header[data-season="spring"] .ob-season { background-color: #f47aa5; }
+.ob-header[data-season="autumn"] .ob-season { background-color: #ee8a24; }
+.ob-header[data-season="winter"] .ob-season { background-color: #6c9fd3; }
+.ob-header[data-season="spring"] {
+  background:
+    radial-gradient(ellipse 6px 3px at 9% 30%, #ffb4cc 60%, transparent 70%),
+    radial-gradient(ellipse 5px 3px at 18% 72%, #ffc6d8 60%, transparent 70%),
+    radial-gradient(ellipse 6px 4px at 33% 20%, #ffa9c4 60%, transparent 70%),
+    radial-gradient(ellipse 5px 3px at 47% 64%, #ffc0d4 60%, transparent 70%),
+    radial-gradient(ellipse 6px 3px at 58% 26%, #ffb4cc 60%, transparent 70%),
+    radial-gradient(ellipse 5px 3px at 71% 80%, #ffa9c4 60%, transparent 70%),
+    radial-gradient(ellipse 6px 4px at 86% 18%, #ffc6d8 60%, transparent 70%),
+    radial-gradient(ellipse 5px 3px at 94% 58%, #ffb4cc 60%, transparent 70%),
+    radial-gradient(ellipse 7px 4px at 4% 82%, #ffc0d4 60%, transparent 70%),
+    radial-gradient(ellipse 5px 3px at 26% 48%, #ffb4cc 60%, transparent 70%),
+    radial-gradient(ellipse 7px 5px at 40% 86%, #ffa9c4 60%, transparent 70%),
+    radial-gradient(ellipse 6px 4px at 53% 12%, #ffc6d8 60%, transparent 70%),
+    radial-gradient(ellipse 7px 4px at 66% 48%, #ffb4cc 60%, transparent 70%),
+    radial-gradient(ellipse 5px 3px at 78% 36%, #ffc0d4 60%, transparent 70%),
+    radial-gradient(ellipse 7px 4px at 90% 86%, #ffa9c4 60%, transparent 70%),
+    radial-gradient(ellipse 120px 30px at 68% 30%, rgba(255,255,255,.8), transparent 70%),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.18) 0 10px, transparent 10px 20px),
+    linear-gradient(#c3e6fa, #eef8ff 70%, #fff4f8);
+  border-bottom-color: #f2b9cd;
+}
+.ob-header[data-season="autumn"] {
+  background:
+    radial-gradient(ellipse 6px 4px at 8% 66%, #e8641e 60%, transparent 70%),
+    radial-gradient(ellipse 5px 3px at 21% 24%, #f2a019 60%, transparent 70%),
+    radial-gradient(ellipse 6px 4px at 36% 76%, #d9482a 60%, transparent 70%),
+    radial-gradient(ellipse 5px 4px at 52% 30%, #f08a1c 60%, transparent 70%),
+    radial-gradient(ellipse 6px 3px at 63% 70%, #e2581f 60%, transparent 70%),
+    radial-gradient(ellipse 5px 4px at 79% 22%, #f2a019 60%, transparent 70%),
+    radial-gradient(ellipse 6px 4px at 92% 74%, #d9482a 60%, transparent 70%),
+    radial-gradient(ellipse 120px 30px at 68% 30%, rgba(255,255,255,.55), transparent 70%),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.15) 0 10px, transparent 10px 20px),
+    linear-gradient(#f7c46c, #fde3b4 70%, #fff6e6);
+  border-bottom-color: #e0b47a;
+}
+.ob-header[data-season="winter"] {
+  /* Three grids of flakes with sizes that share no factor, so the snow does
+     not line up into rows. */
+  background:
+    radial-gradient(circle, #fff 0 1.8px, transparent 2.6px) 0 0 / 53px 47px,
+    radial-gradient(circle, rgba(255,255,255,.9) 0 1.2px, transparent 2px) 17px 23px / 37px 41px,
+    radial-gradient(circle, rgba(255,255,255,.75) 0 2.4px, transparent 3.2px) 31px 7px / 89px 61px,
+    radial-gradient(ellipse 120px 30px at 68% 30%, rgba(255,255,255,.7), transparent 70%),
+    linear-gradient(#a8c3dc, #dce9f4 70%, #f3f8fc);
+  border-bottom-color: #9fb8cf;
+}
+
+/* Search and 手气不错 */
+.ob-tools {
   position: absolute; right: 10px; top: 44px;
+  display: flex; align-items: center; gap: 8px;
+}
+.ob-lucky {
+  display: block; height: 30px; padding: 0 12px;
+  border: 1px solid #d08600; border-radius: 4px;
+  background: linear-gradient(#ffe590, #ffc93f 50%, #f7ad0a 51%, #ffcb52);
+  color: #7a4300; font: bold 12px/30px Tahoma, "SimSun", "宋体", "Songti SC", serif;
+  text-shadow: 0 1px 0 rgba(255,255,255,.6);
+  box-shadow: 0 1px 2px rgba(0,0,0,.15);
+}
+.ob-lucky svg { margin-right: 5px; vertical-align: -2px; }
+.ob-lucky:hover { color: #7a4300; text-decoration: none; background: linear-gradient(#fff0b8, #ffd45e 50%, #fbb623 51%, #ffd774); }
+.ob-search {
   display: flex; padding: 4px;
   background: rgba(255,255,255,.6); border: 1px solid #a9c9de; border-radius: 4px;
 }
@@ -70,15 +146,68 @@ h2 { margin: 0; font-size: 14px; }
 }
 .ob-nav .ob-wrap { display: flex; height: 36px; }
 .ob-nav a {
+  position: relative;
   display: block; padding: 0 15px; line-height: 36px;
   color: #fff; font-size: 14px; font-weight: bold;
   text-shadow: 0 -1px 0 rgba(0,0,0,.3);
   border-right: 1px solid rgba(0,0,0,.12); box-shadow: 1px 0 0 rgba(255,255,255,.25);
 }
 .ob-nav a:hover { background: rgba(255,255,255,.18); color: #fff; text-decoration: none; }
+/* How many videos each year holds, in a bubble over the tab. */
+.ob-nav a em {
+  position: absolute; right: 1px; top: -9px; z-index: 1;
+  min-width: 12px; padding: 0 3px; border-radius: 7px;
+  background: linear-gradient(#ff8db4, #ea4d84); border: 1px solid #fff;
+  color: #fff; font: normal 10px/13px Tahoma, Verdana, sans-serif; text-align: center; text-shadow: none;
+  box-shadow: 0 1px 1px rgba(0,0,0,.25);
+}
 .ob-nav a.ob-on {
   background: linear-gradient(#fff, #eaf5fc); color: #1d6fae;
   text-shadow: none; border-radius: 4px 4px 0 0; margin-top: 4px; line-height: 32px;
+}
+
+/* Notice bar */
+.ob-notice .ob-wrap {
+  display: flex; align-items: center; gap: 8px;
+  height: 28px; padding: 0 10px;
+  background: #fffbe9; border: 1px solid #ead7a1; border-top: 0;
+}
+.ob-notice-label {
+  flex: none; height: 17px; padding: 0 6px; border-radius: 3px;
+  background: linear-gradient(#ffb56e, #f07a19); color: #fff;
+  font-weight: bold; line-height: 17px; text-shadow: 0 -1px 0 rgba(0,0,0,.2);
+}
+.ob-notice-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #8a5a00; }
+.ob-notice-date { margin-right: 4px; color: #b89a5c; }
+.ob-notice-stats { flex: none; color: #a09272; }
+.ob-notice-stats b { color: #e5700a; font-weight: normal; }
+
+/* Side links that follow the page, beside the column */
+.ob-jump {
+  position: fixed; top: 210px; left: calc(50% + 500px); z-index: 5;
+  display: flex; flex-direction: column; width: 50px;
+  background: #fff; border: 1px solid #ccd8e2; box-shadow: 1px 1px 3px rgba(0,0,0,.1);
+}
+.ob-jump a { display: block; line-height: 30px; text-align: center; color: #556; border-bottom: 1px solid #e6edf2; }
+.ob-jump a:hover { background: #f4f9fd; color: #f25d8e; text-decoration: none; }
+.ob-jump a.ob-on { background: linear-gradient(#ff95b9, #f25d8e); color: #fff; }
+.ob-jump .ob-jump-lucky { display: none; }
+.ob-jump .ob-jump-top { border-bottom: 0; color: #99a; }
+.ob-jump .ob-jump-top::before { content: "▲"; display: block; height: 10px; line-height: 14px; font-size: 9px; }
+
+/* The old TV in the corner: back to the top */
+.ob-tv {
+  position: fixed; right: 18px; bottom: 18px; z-index: 5;
+  display: block; width: 72px; height: 66px;
+  filter: drop-shadow(1px 2px 2px rgba(0,0,0,.3));
+}
+.ob-tv svg { display: block; }
+.ob-tv .ob-tv-top { display: none; }
+.ob-tv:hover .ob-tv-top { display: inline; }
+.ob-tv:hover .ob-tv-bars { display: none; }
+
+@media (max-width: 1119px) {
+  .ob-jump, .ob-tv { display: none; }
 }
 
 /* Page body */
@@ -97,8 +226,56 @@ h2 { margin: 0; font-size: 14px; }
   background: linear-gradient(#ffffff, #e8eff5);
   border-bottom: 1px solid #ccd8e2;
 }
-.ob-box-title h2 { border-left: 4px solid #f25d8e; padding-left: 6px; line-height: 14px; color: #333; }
+.ob-box-title h2 { flex: none; border-left: 4px solid #f25d8e; padding-left: 6px; line-height: 14px; color: #333; }
 .ob-box-title a { font-size: 12px; }
+.ob-en { margin-left: 6px; color: #a7b4c0; font: normal 11px Tahoma, Verdana, sans-serif; letter-spacing: .5px; }
+.ob-tagline { flex: 1; min-width: 0; margin: 0 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9aa6b2; }
+.ob-tagline:not(:empty)::before { content: "— "; }
+.ob-more::before { content: "//"; margin-right: 2px; color: #9cc4de; font-style: italic; }
+.ob-more::after { content: " >"; }
+.ob-empty { color: #999; }
+
+/* First screen: 强力推荐 slides beside 那年今日 */
+.ob-first { display: flex; gap: 12px; margin-bottom: 12px; }
+.ob-featured { flex: 0 0 396px; }
+.ob-today { flex: 1; min-width: 0; }
+.ob-slides {
+  position: relative; height: 286px; margin: 8px;
+  padding: 3px; background: #fff; border: 1px solid #c3c3c3;
+  box-shadow: 1px 1px 3px rgba(0,0,0,.2);
+}
+.ob-slide { position: absolute; inset: 3px; display: none; background: #eee; }
+.ob-slide.ob-on { display: block; }
+.ob-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ob-slide-title {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 6px 104px 6px 10px;
+  background: rgba(0,0,0,.62); color: #fff;
+  font-size: 14px; font-weight: bold; line-height: 18px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ob-slide:hover .ob-slide-title { color: #ffd2e2; }
+.ob-slide-nums { position: absolute; right: 9px; bottom: 9px; z-index: 2; display: flex; gap: 3px; }
+.ob-slide-nums button {
+  width: 17px; height: 17px; padding: 0;
+  border: 1px solid rgba(255,255,255,.75); background: rgba(0,0,0,.45);
+  color: #fff; font: 11px/15px Tahoma, Verdana, sans-serif; cursor: pointer;
+}
+.ob-slide-nums button.ob-on { background: #f25d8e; border-color: #fff; }
+
+.ob-today-list { padding: 4px 10px; }
+.ob-today-list .ob-card {
+  display: grid; grid-template-columns: 82px 1fr; column-gap: 9px; align-content: start;
+  padding: 5px 0; border-bottom: 1px dashed #e2e2e2;
+}
+.ob-today-list .ob-card:last-child { border-bottom: 0; }
+.ob-today-list .ob-card > :not(.ob-thumb) { grid-column: 2; }
+.ob-today-list .ob-thumb { grid-row: 1 / span 3; width: 76px; height: 57px; padding: 2px; box-shadow: none; }
+.ob-today-list .ob-thumb img { width: 76px; height: 57px; }
+.ob-today-list .ob-dur { right: 3px; bottom: 3px; font-size: 10px; line-height: 14px; }
+.ob-today-list .ob-title { display: block; height: auto; margin: 0; line-height: 19px; white-space: nowrap; text-overflow: ellipsis; }
+.ob-ago b { color: #f25d8e; font-weight: bold; }
+.ob-today-list .ob-empty { padding: 20px 0; text-align: center; }
 
 /* Video grid */
 .ob-grid {
@@ -114,13 +291,25 @@ h2 { margin: 0; font-size: 14px; }
 .ob-thumb:hover { border-color: #f25d8e; }
 .ob-thumb img { display: block; width: 160px; height: 120px; object-fit: cover; background: #eee; }
 /* A cover that cannot load gets a "暂无封面" card in its frame. */
-.ob-thumb.ob-nocover img { visibility: hidden; }
+.ob-thumb.ob-nocover img, .ob-slide.ob-nocover img { visibility: hidden; }
+.ob-slide.ob-nocover::before,
 .ob-thumb.ob-nocover::before {
   content: "暂无封面";
   position: absolute; inset: 3px;
   display: flex; align-items: center; justify-content: center;
   background: repeating-linear-gradient(45deg, #eef3f7 0 6px, #e3eaf0 6px 12px);
   color: #9aabb9; letter-spacing: 2px; text-shadow: 0 1px 0 #fff;
+}
+/* The red ribbon on the 强力推荐 slides */
+.ob-ribbon {
+  position: absolute; left: -4px; top: 8px;
+  height: 18px; padding: 0 6px 0 8px;
+  background: linear-gradient(#ff6c6c, #df3434); color: #fff;
+  font-size: 12px; line-height: 18px; box-shadow: 1px 1px 2px rgba(0,0,0,.3);
+}
+.ob-ribbon::before {
+  content: ""; position: absolute; left: 0; bottom: -4px;
+  border-top: 4px solid #8f1d1d; border-left: 4px solid transparent;
 }
 .ob-dur {
   position: absolute; right: 5px; bottom: 5px; padding: 0 4px;
@@ -161,6 +350,21 @@ h2 { margin: 0; font-size: 14px; }
 .ob-rank a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ob-rank span { color: #999; }
 
+/* Tags */
+.ob-tags { padding: 8px; line-height: 26px; }
+.ob-tag {
+  display: inline-block; margin-right: 3px; padding: 0 5px;
+  border: 1px solid; border-radius: 2px; line-height: 18px; white-space: nowrap;
+}
+.ob-tag:hover { text-decoration: none; filter: brightness(.95); }
+.ob-tag-c0 { color: #2a7fc9; background: #eef6fd; border-color: #b9d8f2; }
+.ob-tag-c1 { color: #dc457b; background: #fdf0f5; border-color: #f4c0d3; }
+.ob-tag-c2 { color: #3f952b; background: #f0f9ec; border-color: #c3e3b6; }
+.ob-tag-c3 { color: #d26f0d; background: #fff6ea; border-color: #f2d0a5; }
+.ob-tag-c4 { color: #7a55c4; background: #f5f0fd; border-color: #d3c4f0; }
+.ob-tag-s2 { font-size: 13px; }
+.ob-tag-s3 { font-size: 14px; font-weight: bold; }
+
 /* Uploaders */
 .ob-ups { padding: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .ob-ups span { color: #aaa; }
@@ -168,6 +372,13 @@ h2 { margin: 0; font-size: 14px; }
 /* Footer */
 .ob-footer { padding: 10px 0 26px; color: #8a99a6; text-align: center; }
 .ob-footer p { margin: 4px 0; }
+.ob-footer-cols {
+  display: flex; justify-content: center; gap: 70px;
+  margin-bottom: 8px; padding: 6px 0 10px; border-bottom: 1px dashed #c6d2dc; text-align: left;
+}
+.ob-footer-cols dl { margin: 0; }
+.ob-footer-cols dt { margin-bottom: 3px; color: #5d7386; font-weight: bold; }
+.ob-footer-cols dd { margin: 0; line-height: 20px; }
 .ob-footer a { color: #6c8193; }
 
 /* Phones and narrow windows: the page turns into a WAP page from the same
@@ -251,4 +462,70 @@ h2 { margin: 0; font-size: 14px; }
 
   .ob-footer { padding: 12px 8px 28px; background: #eef6fc; border-top: 2px solid #2f97dc; font-size: 13px; }
   .ob-footer a { text-decoration: underline; }
+}
+
+/* The newer parts of the page on phones: still WAP. The side links become a
+   row of text links under the notice, the slides fill the width, and the TV
+   stays away (the footer has 返回顶部). */
+@media (max-width: 979px) {
+  .ob-header .ob-wrap { position: relative; }
+  .ob-season {
+    position: absolute; left: 106px; top: 2px;
+    width: 22px; height: 22px; border-width: 2px; font-size: 13px; line-height: 22px;
+  }
+  .ob-tools { position: static; flex: 1; min-width: 0; }
+  .ob-lucky { display: none; }
+
+  .ob-nav a em, .ob-nav a.ob-on em {
+    position: static; min-width: 0; padding: 0; border: 0; border-radius: 0;
+    background: none; box-shadow: none; color: #8796a3; font: 12px/1 inherit;
+  }
+  .ob-nav a em::before { content: "("; }
+  .ob-nav a em::after { content: ")"; }
+
+  .ob-notice .ob-wrap {
+    height: auto; flex-wrap: wrap; row-gap: 0; padding: 4px 8px;
+    border-left: 0; border-right: 0; line-height: 22px;
+  }
+  .ob-notice-label { height: 18px; line-height: 18px; font-size: 12px; }
+  .ob-notice-text { flex: 1 1 0; font-size: 14px; white-space: normal; }
+  .ob-notice-stats { flex-basis: 100%; font-size: 12px; }
+
+  .ob-jump {
+    position: static; display: flex; flex-direction: row; flex-wrap: wrap;
+    width: auto; max-width: 640px; margin: 0 auto; padding: 4px 8px;
+    border: 0; border-bottom: 1px solid #c9dff0; box-shadow: none; line-height: 28px;
+  }
+  .ob-jump a, .ob-jump a:hover, .ob-jump a.ob-on {
+    border: 0; background: none; color: #0b4fa8; line-height: inherit; font-size: 15px; text-decoration: underline;
+  }
+  .ob-jump a::after { content: "|"; display: inline-block; margin: 0 8px; color: #a9bccc; }
+  .ob-jump a[data-jump="ob-ups"]::after { content: none; }
+  .ob-jump .ob-jump-lucky { display: inline; color: #d26f0d; font-weight: bold; }
+  .ob-jump .ob-jump-top { display: none; }
+
+  .ob-en { display: none; }
+  .ob-tagline { margin: 0 8px; font-size: 12px; }
+
+  .ob-first { display: block; margin: 0; }
+  .ob-slides { height: auto; aspect-ratio: 4 / 3; margin: 8px; }
+  .ob-slide-title { padding-right: 132px; font-size: 15px; line-height: 20px; }
+  .ob-slide-nums { right: 8px; bottom: 7px; gap: 4px; }
+  .ob-slide-nums button { width: 22px; height: 22px; font-size: 13px; line-height: 20px; }
+
+  .ob-today-list { padding: 0 8px; }
+  .ob-today-list .ob-card { grid-template-columns: 110px 1fr; column-gap: 10px; padding: 9px 0; border-bottom: 1px dashed #d5dde4; }
+  .ob-today-list .ob-thumb { width: 104px; height: 78px; }
+  .ob-today-list .ob-thumb img { width: 104px; height: 78px; }
+  .ob-today-list .ob-title { white-space: normal; max-height: 42px; line-height: 21px; overflow: hidden; }
+  .ob-ago b { font-size: 14px; }
+
+
+  .ob-tags { padding: 8px 8px 10px; line-height: 30px; }
+  .ob-tag { font-size: 14px; line-height: 22px; text-decoration: none; }
+  .ob-tag-s2 { font-size: 15px; }
+  .ob-tag-s3 { font-size: 16px; }
+
+  .ob-footer-cols { gap: 0; justify-content: space-around; }
+  .ob-footer-cols dd { line-height: 24px; }
 }

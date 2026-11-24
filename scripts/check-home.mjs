@@ -65,6 +65,8 @@ try {
     theirs: !!document.querySelector('#app, .bili-feed4-layout, .bili-header'),
     heading: document.querySelector('.ob-content h2')?.textContent,
     rank: document.querySelectorAll('.ob-rank li').length,
+    parts: ['.ob-season', '.ob-notice-text', '.ob-slide', '.ob-today-list', '.ob-tag', '.ob-lucky', '.ob-jump', '.ob-tv', '.ob-footer-cols']
+      .filter((sel) => !document.querySelector(sel)),
     tabs: [...document.querySelectorAll('.ob-nav a[data-tab]')].map((a) => a.dataset.tab),
   })`);
   console.log(`page: ${page.url}`);
@@ -74,6 +76,7 @@ try {
   check(matches.some((re) => re.test(page.url)), `the script's @match lines cover the page the homepage ended up at`);
   check(page.title === 'old bilibili' && page.ours && !page.theirs, 'the old-bilibili page replaced Bilibili\'s homepage');
   check(page.rank === 10, `the ranking lists 10 videos (${page.rank})`);
+  check(page.parts.length === 0, `the season, notice, slides, 那年今日, tags, 手气不错, side links, TV and footer are all there${page.parts.length ? ` (missing ${page.parts.join(' ')})` : ''}`);
 
   const first = await cards();
   const firstIds = first.map((c) => c.bvid);

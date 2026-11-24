@@ -35,6 +35,7 @@ const strip = (file) =>
 const constant = (name, value) => `const ${name} = ${JSON.stringify(value)};`;
 const POOL = constant('POOL', pool);
 const LOGO = constant('LOGO', read('src/logo.svg').trim());
+const TV = constant('TV', read('src/tv.svg').trim());
 
 mkdirSync(values.dist, { recursive: true });
 
@@ -63,6 +64,7 @@ const userscript = `(() => {
 ${POOL}
 ${constant('STYLE', read('src/style.css'))}
 ${LOGO}
+${TV}
 ${constant('FAVICON', `data:image/svg+xml,${encodeURIComponent(read('src/favicon.svg').trim())}`)}
 ${strip('src/core.js')}
 // The @match lines are broad enough to reach a few non-homepage paths
@@ -72,6 +74,7 @@ if (!isHomePage(location.href)) return;
 // the script again in the same window, which would stop that document too.
 if (window.__oldBilibili) return;
 window.__oldBilibili = true;
+${strip('src/words.js')}
 ${strip('src/page.js')}
 ${strip('src/userscript.js')}
 })();
@@ -89,7 +92,9 @@ writeFileSync(join(site, 'app.js'), `(() => {
 'use strict';
 ${POOL}
 ${LOGO}
+${TV}
 ${strip('src/core.js')}
+${strip('src/words.js')}
 ${strip('src/page.js')}
 ${strip('src/site/app.js')}
 })();

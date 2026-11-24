@@ -83,11 +83,14 @@ export function yearsOf(pool) {
 
 /**
  * The year tabs: one per year, except that years before the first one with
- * at least `minCount` videos share a single "更早" tab.
+ * at least `minCount` videos share a single "更早" tab. Each tab carries how
+ * many videos it holds.
  */
 export function yearTabs(pool, minCount = 4) {
   const years = yearsOf(pool);
-  const tab = (key, label, list) => ({ key, label, years: list.map((y) => y.year) });
+  const tab = (key, label, list) => ({
+    key, label, years: list.map((y) => y.year), count: list.reduce((sum, y) => sum + y.count, 0),
+  });
   const firstFull = years.findIndex((y) => y.count >= minCount);
   if (firstFull <= 0) return years.map((y) => tab(String(y.year), String(y.year), [y]));
   return [
@@ -149,4 +152,108 @@ export function escapeHtml(text) {
 export function coverUrl(cover, width, height) {
   if (!/^https:\/\/i\d\.hdslb\.com\//.test(cover ?? '')) return cover;
   return `${cover}@${width}w_${height}h_1c.webp`;
+}
+
+/** Year, month and day of a moment in a time zone. */
+function dateParts(date, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' })
+    .formatToParts(date);
+  const get = (type) => Number(parts.find((p) => p.type === type).value);
+  return { year: get('year'), month: get('month'), day: get('day') };
+}
+
+const SEASONS = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
+export const SEASON_NAMES = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
+
+/** The season of a date: spring is March to May, and so on. */
+export function seasonOf(date, timeZone = 'Asia/Shanghai') {
+  return SEASONS[dateParts(date, timeZone).month - 1];
+}
+
+/** "Old" means made before this year. */
+export const OLD_BEFORE = 2018;
+
+/**
+ * Up to `n` videos uploaded to the old site (before OLD_BEFORE) around this
+ * day of the year,
+ * closest day first. Looks three days either side, and widens the window
+ * (a week, half a month, a month) while it has fewer than `n`.
+ * Returns [{ video, yearsAgo, days }], `days` being how far the upload day
+ * is from today's date.
+ */
+export function onThisDay(pool, now, n, timeZone = 'Asia/Shanghai') {
+  const today = dateParts(now, timeZone);
+  // Day of the year in a non-leap year, so 29 February counts as 1 March.
+  const dayOfYear = (p) => Math.round((Date.UTC(2001, p.month - 1, p.day) - Date.UTC(2001, 0, 1)) / 86400000);
+  const todayIndex = dayOfYear(today);
+  const candidates = [];
+  for (const video of pool) {
+    const uploaded = new Date(video.pubdate * 1000);
+    const uploadDay = dateParts(uploaded, timeZone);
+    const yearsAgo = Math.round((now - uploaded) / (365.2425 * 86400000));
+    // Only days on the old site count: a video uploaded in 2018 or later is
+    // a re-upload, and its upload day says nothing about back then.
+    if (yearsAgo < 1 || uploadDay.year >= OLD_BEFORE) continue;
+    const apart = Math.abs(dayOfYear(uploadDay) - todayIndex);
+    candidates.push({ video, yearsAgo, days: Math.min(apart, 365 - apart) });
+  }
+  candidates.sort((a, b) => a.days - b.days || (b.video.score ?? 0) - (a.video.score ?? 0) || b.yearsAgo - a.yearsAgo);
+  for (const window of [3, 7, 15]) {
+    const within = candidates.filter((c) => c.days <= window);
+    if (within.length >= n) return within.slice(0, n);
+  }
+  return candidates.filter((c) => c.days <= 30).slice(0, n);
+}
+
+/**
+ * The words people put in 【】 or [] in titles back then (【实况】,
+ * 【搬运】, an uploader's series name), the `n` most common ones that appear
+ * in at least `minCount` titles. "逆风笑丨抽风" counts as both words.
+ */
+export function titleTags(pool, n, minCount = 2) {
+  const counts = new Map();
+  for (const v of pool) {
+    const words = new Set();
+    for (const [, a, b] of v.title.matchAll(/【([^】]{1,20})】|\[([^\]]{1,20})\]/g)) {
+      for (const part of (a ?? b).split(/[丨|｜/／·・&＆]/)) {
+        const word = part.trim();
+        // Episode counts and part numbers (52集全, 第二弹, P3) are not tags.
+        if (word && word.length <= 8 && !/^[\d\s.:-]+$|\d\s*[集话話期弹P]|^第/i.test(word)) words.add(word);
+      }
+    }
+    for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  return [...counts]
+    .filter(([, count]) => count >= minCount)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
+    .slice(0, n)
+    .map(([word, count]) => ({ word, count }));
+}
+
+/** True when a video's title has the word, which is how a tag picks its videos. */
+export function hasTag(video, word) {
+  return video.title.includes(word);
+}
+
+/** The videos for the 强力推荐 slides: highest scores first, shuffled among equals. */
+export function featured(pool, n, random = Math.random) {
+  return pool
+    .map((v) => [v.score ?? 0, random(), v])
+    .sort((a, b) => b[0] - a[0] || a[1] - b[1])
+    .slice(0, n)
+    .map(([, , v]) => v);
+}
+
+/** One video at random, for 手气不错. */
+export function pickRandom(pool, random = Math.random) {
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
+}
+
+/** How many videos the pool holds and the earliest year one was made. */
+export function poolStats(pool, timeZone = 'Asia/Shanghai') {
+  let firstYear = Infinity;
+  for (const v of pool) {
+    firstYear = Math.min(firstYear, v.year ?? dateParts(new Date(v.pubdate * 1000), timeZone).year);
+  }
+  return { count: pool.length, firstYear: Number.isFinite(firstYear) ? firstYear : null };
 }

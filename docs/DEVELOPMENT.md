@@ -6,12 +6,13 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| `src/core.js` | 纯逻辑：认出首页、从池子里挑视频、年份分页、数字和日期的写法 |
-| `src/page.js` | 页面本身：画出页面，接上「换一批」、年份标签和封面加载失败时的占位。脚本和网站共用 |
+| `src/core.js` | 纯逻辑：认出首页、从池子里挑视频、年份分页、季节、那年今日、标题里的 TAG、强力推荐、数字和日期的写法 |
+| `src/page.js` | 页面本身：画出页面，接上「换一批」、年份和 TAG、强力推荐轮播、公告、手气不错、侧边栏目链接，以及封面加载失败时的占位。脚本和网站共用 |
+| `src/words.js` | 页面上会换的字：公告、「推荐视频」旁的俏皮话、搜索框的提示语。直接改这个文件就行 |
 | `src/userscript.js` | 脚本的入口：停掉 B 站首页，换上这个页面 |
 | `src/site/` | 网站的入口（`app.js`）、`index.html`、离线用的 `sw.js`、添加到主屏幕用的 `manifest.webmanifest`、app 图标 |
 | `android/` | 安卓 app：一个只装着网站的外壳（`MainActivity.java`），点出去的链接交给 B 站 App 或浏览器打开；启动图标 |
-| `src/style.css`、`src/logo.svg`、`src/favicon.svg` | 页面样式（电脑版和手机版都在里面）、logo、标签页图标 |
+| `src/style.css`、`src/logo.svg`、`src/favicon.svg`、`src/tv.svg` | 页面样式（电脑版和手机版都在里面）、logo、标签页图标、右下角的老电视 |
 | `scripts/build.mjs` | 把 `src/` 和一个池子打包成用户脚本和网站 |
 | `scripts/check-home.mjs` | 在真的 B 站首页上检查打包好的脚本 |
 | `scripts/build-android.mjs` | 把 `dist/site/` 打进安卓安装包 |
@@ -68,7 +69,7 @@ npm run check:home -- --shots /tmp/old-bilibili-shots
 npm run check:site -- --shots /tmp/old-bilibili-shots
 ```
 
-在本机起一个服务，把 `dist/site/` 放在 `/old-bilibili/` 下，用无头 Chrome 先按电脑、再按手机打开，检查：视频全部来自池子并链到 B 站、封面加载时不带来源、没有调用 B 站接口、「换一批」和年份标签能用、Chrome 认为能安装、断网后还能从存下的副本打开、封面加载不出来时显示占位、手机版不出现横向滚动且字和按钮够大。
+在本机起一个服务，把 `dist/site/` 放在 `/old-bilibili/` 下，用无头 Chrome 先按电脑、再按手机打开，检查：视频全部来自池子并链到 B 站、封面加载时不带来源、没有调用 B 站接口、「换一批」和年份标签能用、头部是当季的样子、年份上的数字、公告、强力推荐轮播、那年今日、TAG、手气不错、侧边栏目链接和老电视都对、Chrome 认为能安装、断网后还能从存下的副本打开、封面加载不出来时显示占位、手机版不出现横向滚动且字和按钮够大。
 
 改了 `src/site/icon.svg` 或 `src/favicon.svg` 以后，用 `npm run icons` 重新画 `src/site/icons/` 和 `android/res/` 里的 PNG。PNG 进仓库，构建时不用浏览器。
 
