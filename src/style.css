@@ -1,0 +1,161 @@
+/* The whole homepage, drawn the way video sites looked around 2010: a fixed
+   980px column, 12px Song type, glossy gradients and thumbnails in frames. */
+
+html, body { margin: 0; padding: 0; }
+body {
+  background: #e4ebf1 repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 2px, transparent 2px 6px);
+  color: #333;
+  font: 12px/1.6 Tahoma, "SimSun", "宋体", "Songti SC", "STSong", serif;
+  min-width: 980px;
+}
+a { color: #135fb3; text-decoration: none; }
+a:hover { color: #f25d8e; text-decoration: underline; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+h2 { margin: 0; font-size: 14px; }
+
+.ob-wrap { width: 980px; margin: 0 auto; box-sizing: border-box; }
+
+/* Top bar */
+.ob-topbar {
+  height: 26px; line-height: 26px;
+  background: linear-gradient(#fafafa, #e3e3e3);
+  border-bottom: 1px solid #c4c4c4;
+  color: #999;
+}
+.ob-topbar .ob-wrap { display: flex; justify-content: space-between; }
+.ob-topbar a { color: #555; margin: 0 4px; }
+.ob-topbar a:hover { color: #f25d8e; }
+
+/* Header with the logo and search */
+.ob-header {
+  height: 118px;
+  background:
+    radial-gradient(ellipse 90px 26px at 14% 34%, rgba(255,255,255,.95), transparent 70%),
+    radial-gradient(ellipse 60px 18px at 22% 28%, rgba(255,255,255,.9), transparent 70%),
+    radial-gradient(ellipse 120px 30px at 68% 30%, rgba(255,255,255,.85), transparent 70%),
+    radial-gradient(ellipse 70px 20px at 76% 22%, rgba(255,255,255,.9), transparent 70%),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.18) 0 10px, transparent 10px 20px),
+    linear-gradient(#9fd7f7, #d9f0fd 70%, #f2faff);
+  border-bottom: 1px solid #9cc4de;
+}
+.ob-header .ob-wrap { position: relative; height: 118px; }
+.ob-logo { position: absolute; left: 6px; top: 8px; display: block; }
+.ob-logo svg { display: block; }
+.ob-search {
+  position: absolute; right: 10px; top: 44px;
+  display: flex; padding: 4px;
+  background: rgba(255,255,255,.6); border: 1px solid #a9c9de; border-radius: 4px;
+}
+.ob-search input {
+  width: 230px; height: 22px; padding: 0 6px;
+  border: 1px solid #8fa9bd; border-right: 0;
+  box-shadow: inset 1px 1px 2px rgba(0,0,0,.18);
+  font: 12px Tahoma, "SimSun", "宋体", "Songti SC", serif;
+  outline: none;
+}
+.ob-search button {
+  height: 24px; padding: 0 14px;
+  border: 1px solid #c8336c; border-radius: 0 3px 3px 0;
+  background: linear-gradient(#ffa2c4, #f25d8e 50%, #e2427a 51%, #f06b9c);
+  color: #fff; font-weight: bold; font-size: 12px; cursor: pointer;
+  text-shadow: 0 -1px 0 rgba(0,0,0,.25);
+}
+.ob-search button:hover { background: linear-gradient(#ffb8d2, #f7709d 50%, #ea4f86 51%, #f57ca8); }
+
+/* Year tabs */
+.ob-nav {
+  height: 36px;
+  background: linear-gradient(#6cc2f2, #2f97dc 50%, #1f84cc 51%, #2b93d8);
+  border-top: 1px solid #a7dcf7; border-bottom: 1px solid #12619d;
+}
+.ob-nav .ob-wrap { display: flex; height: 36px; }
+.ob-nav a {
+  display: block; padding: 0 15px; line-height: 36px;
+  color: #fff; font-size: 14px; font-weight: bold;
+  text-shadow: 0 -1px 0 rgba(0,0,0,.3);
+  border-right: 1px solid rgba(0,0,0,.12); box-shadow: 1px 0 0 rgba(255,255,255,.25);
+}
+.ob-nav a:hover { background: rgba(255,255,255,.18); color: #fff; text-decoration: none; }
+.ob-nav a.ob-on {
+  background: linear-gradient(#fff, #eaf5fc); color: #1d6fae;
+  text-shadow: none; border-radius: 4px 4px 0 0; margin-top: 4px; line-height: 32px;
+}
+
+/* Page body */
+.ob-main {
+  display: flex; gap: 12px; align-items: flex-start;
+  background: #fff; padding: 12px;
+  border: 1px solid #cdd9e3; border-top: 0;
+}
+.ob-content { width: 728px; }
+.ob-side { width: 214px; display: flex; flex-direction: column; gap: 12px; }
+
+.ob-box { border: 1px solid #ccd8e2; }
+.ob-box-title {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 28px; padding: 0 8px;
+  background: linear-gradient(#ffffff, #e8eff5);
+  border-bottom: 1px solid #ccd8e2;
+}
+.ob-box-title h2 { border-left: 4px solid #f25d8e; padding-left: 6px; line-height: 14px; color: #333; }
+.ob-box-title a { font-size: 12px; }
+
+/* Video grid */
+.ob-grid {
+  display: grid; grid-template-columns: repeat(4, 168px); gap: 14px 12px;
+  padding: 12px 10px 6px;
+}
+.ob-card { min-width: 0; }
+.ob-thumb {
+  position: relative; display: block; width: 160px; height: 120px;
+  padding: 3px; background: #fff; border: 1px solid #c3c3c3;
+  box-shadow: 1px 1px 3px rgba(0,0,0,.2);
+}
+.ob-thumb:hover { border-color: #f25d8e; }
+.ob-thumb img { display: block; width: 160px; height: 120px; object-fit: cover; background: #eee; }
+.ob-dur {
+  position: absolute; right: 5px; bottom: 5px; padding: 0 4px;
+  background: rgba(0,0,0,.7); color: #fff; font: 11px/16px Tahoma, Verdana, sans-serif;
+}
+.ob-title {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  margin-top: 6px; height: 38px; line-height: 19px;
+}
+.ob-meta { color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
+.ob-meta b { color: #e5700a; font-weight: normal; }
+.ob-meta a { color: #666; }
+
+.ob-more-row { padding: 6px 0 14px; text-align: center; }
+.ob-btn {
+  padding: 4px 30px;
+  border: 1px solid #aeb9c2; border-radius: 3px;
+  background: linear-gradient(#ffffff, #f0f0f0 50%, #e2e2e2 51%, #ececec);
+  color: #333; font: bold 12px/18px Tahoma, "SimSun", "宋体", "Songti SC", serif;
+  text-shadow: 0 1px 0 #fff; cursor: pointer;
+}
+.ob-btn:hover { border-color: #f25d8e; color: #f25d8e; }
+.ob-btn:active { background: linear-gradient(#e2e2e2, #f4f4f4); }
+
+/* Ranking */
+.ob-rank { padding: 6px 8px 8px; }
+.ob-rank li { display: flex; align-items: baseline; gap: 6px; padding: 4px 0; border-bottom: 1px dashed #e2e2e2; }
+.ob-rank li:last-child { border-bottom: 0; }
+.ob-rank i {
+  flex: none; width: 16px; height: 16px; line-height: 16px; text-align: center;
+  font: bold 11px/16px Tahoma, Verdana, sans-serif; font-style: normal;
+  background: #b5b5b5; color: #fff;
+}
+.ob-rank li:nth-child(1) i { background: #e83d3d; }
+.ob-rank li:nth-child(2) i { background: #f2852e; }
+.ob-rank li:nth-child(3) i { background: #f2b51f; }
+.ob-rank div { min-width: 0; }
+.ob-rank a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob-rank span { color: #999; }
+
+/* Uploaders */
+.ob-ups { padding: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.ob-ups span { color: #aaa; }
+
+/* Footer */
+.ob-footer { padding: 14px 0 30px; color: #8a99a6; text-align: center; }
+.ob-footer a { color: #6c8193; }

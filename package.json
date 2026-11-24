@@ -1,0 +1,14 @@
+{
+  "name": "old-bilibili",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.js",
+    "check:home": "node scripts/check-home.mjs"
+  }
+}

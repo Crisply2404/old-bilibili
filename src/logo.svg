@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 104" width="280" height="104" role="img" aria-label="old bilibili">
+  <defs>
+    <linearGradient id="ob-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fdcff"/>
+      <stop offset="0.5" stop-color="#36a8ec"/>
+      <stop offset="1" stop-color="#1673c2"/>
+    </linearGradient>
+    <linearGradient id="ob-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.9"/>
+      <stop offset="0.46" stop-color="#fff" stop-opacity="0.25"/>
+      <stop offset="0.47" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ob-tag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffa8c8"/>
+      <stop offset="0.5" stop-color="#f7609a"/>
+      <stop offset="1" stop-color="#e0367a"/>
+    </linearGradient>
+    <linearGradient id="ob-fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.45"/>
+      <stop offset="0.7" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="ob-reflect-mask" maskUnits="userSpaceOnUse" x="0" y="76" width="280" height="28">
+      <rect x="0" y="76" width="280" height="28" fill="url(#ob-fade)"/>
+    </mask>
+    <filter id="ob-shadow" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="1.5" dy="2.5" stdDeviation="1.2" flood-color="#06345e" flood-opacity="0.45"/>
+    </filter>
+    <g id="ob-word" font-family="'Arial Rounded MT Bold','Arial Black','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="62">
+      <text x="40" y="72" textLength="224" lengthAdjust="spacingAndGlyphs" fill="none" stroke="#0a4a82" stroke-width="10" stroke-linejoin="round">bilibili</text>
+      <text x="40" y="72" textLength="224" lengthAdjust="spacingAndGlyphs" fill="url(#ob-fill)" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">bilibili</text>
+      <text x="40" y="72" textLength="224" lengthAdjust="spacingAndGlyphs" fill="url(#ob-gloss)">bilibili</text>
+    </g>
+  </defs>
+
+  <g mask="url(#ob-reflect-mask)" opacity="0.55">
+    <use href="#ob-word" transform="translate(0 151) scale(1 -1)"/>
+  </g>
+  <use href="#ob-word" filter="url(#ob-shadow)"/>
+
+  <g transform="rotate(-12 34 22)" filter="url(#ob-shadow)">
+    <rect x="6" y="8" width="58" height="28" rx="14" fill="url(#ob-tag)" stroke="#fff" stroke-width="3"/>
+    <rect x="9" y="10" width="52" height="11" rx="6" fill="#fff" opacity="0.35"/>
+    <text x="35" y="29" text-anchor="middle" font-family="Tahoma,Verdana,Arial,sans-serif" font-weight="700" font-style="italic" font-size="19" fill="#fff">old</text>
+  </g>
+
+  <path d="M262 10 l2.2 6.3 6.3 2.2 -6.3 2.2 -2.2 6.3 -2.2 -6.3 -6.3 -2.2 6.3 -2.2z" fill="#fff6a8" stroke="#f2b632" stroke-width="1"/>
+</svg>

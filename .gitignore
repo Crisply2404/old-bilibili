@@ -1,0 +1,5 @@
+.DS_Store
+node_modules/
+dist/
+# Pools built from someone's own favorites stay on their machine.
+pool/local/
