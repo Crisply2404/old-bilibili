@@ -16,13 +16,15 @@ import {
   createPicker, zoneTabs, inZoneTab, zoneOf, ERAS, inEra, topByViews, earliest, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
   seasonOf, SEASON_NAMES, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
-  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen,
+  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen, viewFromHash, channelFor,
 } from './core.js';
 import { NOTICES, TAGLINES, SEARCH_HINTS } from './words.js';
 
-const SEEN_KEY = 'old-bilibili:seen';
+export const SEEN_KEY = 'old-bilibili:seen';
 const HIDDEN_KEY = 'old-bilibili:hidden';
-const AUTOPLAY_KEY = 'old-bilibili:autoplay';
+export const AUTOPLAY_KEY = 'old-bilibili:autoplay';
+// The homepage view a video was opened from (userscript): its 连播 channel.
+export const CHANNEL_KEY = 'old-bilibili:channel';
 const BATCH = 20;
 const ZONE_CARDS = 8;
 const ZONE_LIST = 10;
@@ -52,7 +54,7 @@ export function storageSet(storage, key, value) {
   }
 }
 
-function loadList(key) {
+export function loadList(key) {
   try {
     const list = JSON.parse(storageGet(localStorage, key) ?? '[]');
     return Array.isArray(list) ? list : [];
@@ -85,11 +87,9 @@ const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random(
  * for the two ends of the top bar; `logo` and `tv` are SVG markup.
  */
 export function pageHtml(pool, { logo, tv, topLeft, topRight, play = false, now = new Date(), random = Math.random }) {
-  const season = seasonOf(now);
   const stats = poolStats(pool);
   const notice = NOTICES[0];
   const tabs = zoneTabs(pool);
-  const tabLinks = tabs.map((t) => `<a href="#${t.key}" data-zone="${t.key}">${t.name}</a>`).join('');
   const tags = titleTags(pool, TAGS);
   const most = tags[0]?.count ?? 1;
   const tagLinks = tags.map(({ word, count }, i) => {
@@ -98,19 +98,7 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, play = false, now 
   }).join('');
   const today = onThisDay(pool, now, THIS_DAY);
 
-  return `
-<div class="ob-topbar"><div class="ob-wrap"><span>${topLeft}</span><span>${topRight}</span></div></div>
-<div class="ob-header" data-season="${season}"><div class="ob-wrap">
-  <a class="ob-logo" href="#" title="old bilibili">${logo}</a>
-  <span class="ob-season" title="${SEASON_NAMES[season]}">${SEASON_NAMES[season]}</span>
-  <div class="ob-tools">
-    <form class="ob-search" action="https://search.bilibili.com/all" method="get" target="_blank" role="search">
-      <input name="keyword" autocomplete="off" aria-label="搜索 B 站" placeholder="${escapeHtml(pick(SEARCH_HINTS, random))}"><button type="submit">搜索</button>
-    </form>
-    <a class="ob-lucky" href="https://www.bilibili.com/" target="_blank" data-action="lucky" title="随机打开一个老视频">${DIE}手气不错</a>
-  </div>
-</div></div>
-<div class="ob-nav"><div class="ob-wrap"><a href="#">首页</a>${tabLinks}</div></div>
+  return `${headerHtml(pool, { logo, topLeft, topRight, now, random })}
 <div class="ob-notice"><div class="ob-wrap">
   <span class="ob-notice-label">公告</span>
   <span class="ob-notice-text">${noticeHtml(notice)}</span>
@@ -190,6 +178,29 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, play = false, now 
 }
 
 /**
+ * The top of the page: the top bar, the header with the logo, the season,
+ * the search box and 手气不错, and the section tabs. `home` is the
+ * homepage's address, for the copy of the top that the userscript puts on
+ * Bilibili's video pages; on the homepage itself it is empty.
+ */
+export function headerHtml(pool, { logo, topLeft, topRight, home = '', now = new Date(), random = Math.random }) {
+  const season = seasonOf(now);
+  const tabLinks = zoneTabs(pool).map((t) => `<a href="${home}#${t.key}" data-zone="${t.key}">${t.name}</a>`).join('');
+  return `<div class="ob-topbar"><div class="ob-wrap"><span>${topLeft}</span><span>${topRight}</span></div></div>
+<div class="ob-header" data-season="${season}"><div class="ob-wrap">
+  <a class="ob-logo" href="${home}#" title="old bilibili">${logo}</a>
+  <span class="ob-season" title="${SEASON_NAMES[season]}">${SEASON_NAMES[season]}</span>
+  <div class="ob-tools">
+    <form class="ob-search" action="https://search.bilibili.com/all" method="get" target="_blank" role="search">
+      <input name="keyword" autocomplete="off" aria-label="搜索 B 站" placeholder="${escapeHtml(pick(SEARCH_HINTS, random))}"><button type="submit">搜索</button>
+    </form>
+    <a class="ob-lucky" href="https://www.bilibili.com/" target="_blank" data-action="lucky" title="随机打开一个老视频">${DIE}手气不错</a>
+  </div>
+</div></div>
+<div class="ob-nav"><div class="ob-wrap"><a href="${home}#">首页</a>${tabLinks}</div></div>`;
+}
+
+/**
  * Fills the grid and wires up the tabs, slides and buttons of a page drawn by
  * pageHtml. With `play`, videos open on the page's own play page (see
  * startPlayer); `app` is the Android app showing the page.
@@ -217,19 +228,7 @@ export function startPage(root, pool, { random = Math.random, play = false, app 
 
   // The view lives in the URL (#game, #game/2012-2014, #tag=实况), so the
   // back button and bookmarks work the way they did on old sites.
-  const currentView = () => {
-    let hash = location.hash.slice(1);
-    try {
-      hash = decodeURIComponent(hash);
-    } catch {
-      // A hand-typed, half-encoded hash: use it as it is.
-    }
-    if (hash.startsWith('tag=') && hash.length > 4) return { tag: hash.slice(4) };
-    const [key, era] = hash.split('/');
-    const tab = tabs.find((t) => t.key === key);
-    if (!tab) return {};
-    return { tab, era: ERAS.some((e) => e.key === era) ? era : '' };
-  };
+  const currentView = () => viewFromHash(location.hash, tabs);
 
   function showBatch() {
     const { tab, era, tag } = currentView();
@@ -266,12 +265,7 @@ export function startPage(root, pool, { random = Math.random, play = false, app 
   };
   const zoneBlocks = [...root.querySelectorAll('.ob-zone')];
 
-  // What 连播 plays: the videos of a view of the homepage.
-  const channelOf = ({ tab, era, tag }) => ({
-    name: tab ? `${tab.name}${era ? ` ${ERAS.find((e) => e.key === era).label}` : ''}` : tag ? `带「${tag}」的视频` : '全部老视频',
-    include: tab ? (v) => inZoneTab(v, tab) && inEra(v, era) : tag ? (v) => hasTag(v, tag) : () => true,
-  });
-  const player = play ? startPlayer(root, pool, picker, { tabs, app, channelOf }) : null;
+  const player = play ? startPlayer(root, pool, picker, { tabs, app, channelOf: channelFor }) : null;
 
   const slides = startSlides(root.querySelector('.ob-slides'));
   startNotices(root.querySelector('.ob-notice-text'));
@@ -286,6 +280,11 @@ export function startPage(root, pool, { random = Math.random, play = false, app 
       player.play(/video\/(BV\w+)/.exec(link.href)[1], currentView());
       return;
     }
+    // In the userscript, Bilibili's video page plays it: note the view it was
+    // opened from, for that page's 连播 (src/video.js).
+    if (!player && e.target.closest('a[href^="https://www.bilibili.com/video/"]')) {
+      storageSet(localStorage, CHANNEL_KEY, location.hash);
+    }
     const target = e.target.closest('[data-action], [data-jump], [data-slide], [data-era], [data-order]');
     if (!target) return;
     const { action, jump, slide, era, order } = target.dataset;
@@ -296,7 +295,7 @@ export function startPage(root, pool, { random = Math.random, play = false, app 
         tab: tabs.find((t) => t.key === block.dataset.zone),
         era: block.querySelector('.ob-eras .ob-on')?.dataset.era ?? '',
       } : currentView();
-      player.channel(channelOf(view));
+      player.channel(channelFor(view));
       return;
     }
     if (player?.handle(action, e)) return;

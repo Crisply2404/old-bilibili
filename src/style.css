@@ -665,3 +665,14 @@ h2 { margin: 0; font-size: 14px; }
   .ob-play-side { order: 4; }
   .ob-play-more { order: 5; }
 }
+
+/* The box of old videos the userscript puts on Bilibili's video page of an
+   old video, in place of Bilibili's recommendations (src/video.js). */
+.ob-vbox { background: #fff; }
+.ob-vabout { padding: 6px 8px 0; color: #666; }
+.ob-vabout b { color: #f25d8e; }
+.ob-vbar { display: flex; align-items: center; gap: 12px; padding: 8px 8px 0; }
+.ob-vbar .ob-btn { padding: 3px 16px; }
+.ob-vchannel { padding: 4px 8px 6px; color: #888; border-bottom: 1px solid #e1e9f0; }
+.ob-vbox h3 { margin: 0; padding: 8px 8px 0; font-size: 13px; color: #333; }
+.ob-vbox h3::before { content: ""; display: inline-block; width: 4px; height: 12px; margin-right: 6px; vertical-align: -1px; background: #f25d8e; }

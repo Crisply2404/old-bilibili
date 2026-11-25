@@ -64,7 +64,7 @@ npm run build
 npm run check:home -- --shots /tmp/old-bilibili-shots
 ```
 
-用一个临时的、未登录的无头 Chrome 打开 B 站首页，像脚本管理器一样在页面脚本之前注入 `dist/old-bilibili.user.js`，检查：页面换成了 old bilibili、视频全部来自池子、封面都加载出来、「换一批」和年份标签能用、没有调用任何 B 站接口、「新版首页」能看一次今天的首页、脚本的 `@match` 覆盖首页最后停在的地址。`--shots` 存截图，`--width` 改窗口宽度。Chrome 不在 macOS 默认位置时，用环境变量 `CHROME` 指定。
+用一个临时的、未登录的无头 Chrome 打开 B 站首页，像脚本管理器一样在页面脚本之前注入 `dist/old-bilibili.user.js`，检查：页面换成了 old bilibili、视频全部来自池子、封面都加载出来、「换一批」和年份标签能用、没有调用任何 B 站接口、「新版首页」能看一次今天的首页、脚本的 `@match` 覆盖首页最后停在的地址。再打开一个池子里老视频的 B 站播放页，检查：头部换成老的、B 站的播放器还在、右边是池子里的老视频而不是 B 站的推荐、视频放完连播换到下一个老视频；一个不在池子里的视频，页面原样不变。`--shots` 存截图，`--width` 改窗口宽度。Chrome 不在 macOS 默认位置时，用环境变量 `CHROME` 指定。
 
 ```bash
 npm run check:site -- --shots /tmp/old-bilibili-shots

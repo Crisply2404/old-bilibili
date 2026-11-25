@@ -4,7 +4,7 @@ import {
   isHomePage, createPicker, zoneOf, zoneTabs, inZoneTab, inEra, earliest, topByViews, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
   seasonOf, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
-  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen,
+  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen, videoPageOf, viewFromHash, channelFor,
 } from '../src/core.js';
 
 let nextAid = 1;
@@ -307,4 +307,29 @@ test('links to Bilibili\'s homepage of the year a video was made, as the Wayback
   assert.deepEqual(homepageThen(2016), { year: 2016, url: 'https://web.archive.org/web/20160601000000/http://www.bilibili.com/' });
   assert.equal(homepageThen(2020).year, 2017);
   assert.equal(homepageThen(null).year, 2010);
+});
+
+test('recognises a video page by its BV id or av number, and nothing else', () => {
+  assert.deepEqual(videoPageOf('https://www.bilibili.com/video/BV1xx411c7mD/?p=2&vd_source=x'), { bvid: 'BV1xx411c7mD' });
+  assert.deepEqual(videoPageOf('https://www.bilibili.com/video/BV1xx411c7mD'), { bvid: 'BV1xx411c7mD' });
+  assert.deepEqual(videoPageOf('https://www.bilibili.com/video/av170001/'), { aid: 170001 });
+  assert.deepEqual(videoPageOf('https://www.bilibili.com/en/video/BV1xx411c7mD/'), { bvid: 'BV1xx411c7mD' });
+  assert.deepEqual(videoPageOf('https://www.bilibili.com/zh-Hant/video/av2'), { aid: 2 });
+  assert.equal(videoPageOf('https://www.bilibili.com/'), null);
+  assert.equal(videoPageOf('https://www.bilibili.com/video/BV1xx411c7mD/comments'), null);
+  assert.equal(videoPageOf('https://m.bilibili.com/video/BV1xx411c7mD'), null);
+});
+
+test('a homepage view names its channel for 连播 and says which videos are in it', () => {
+  const pool = [video('g', { tid: 17, year: 2012, title: '实况一个' }), video('m', { tid: 28, year: 2009 })];
+  const tabs = zoneTabs(pool, 1);
+  const game = viewFromHash('#game/2012-2014', tabs);
+  assert.equal(game.tab.key, 'game');
+  assert.equal(channelFor(game).name, '游戏 2012–2014');
+  assert.deepEqual(ids(pool.filter(channelFor(game).include)), ['g']);
+  assert.deepEqual(viewFromHash('#tag=%E5%AE%9E%E5%86%B5', tabs), { tag: '实况' });
+  assert.equal(channelFor({ tag: '实况' }).name, '带「实况」的视频');
+  assert.deepEqual(viewFromHash('#video/BV1xx411c7mD', tabs), {});
+  assert.equal(channelFor({}).name, '全部老视频');
+  assert.equal(pool.filter(channelFor().include).length, 2);
 });

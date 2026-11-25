@@ -21,6 +21,19 @@ export function isHomePage(url) {
 }
 
 /**
+ * The video a Bilibili video page shows, as { bvid } or { aid }; null on any
+ * other page. Outside mainland China the video pages, like the homepage, move
+ * to a language path (/en/video/…).
+ */
+export function videoPageOf(url) {
+  const u = parseUrl(url);
+  if (!u || u.hostname !== 'www.bilibili.com') return null;
+  const m = /^\/(?:(?:zh-Hans|zh-Hant|en)\/)?video\/(?:(BV[0-9A-Za-z]{10})|av(\d+))\/?$/i.exec(u.pathname);
+  if (!m) return null;
+  return m[1] ? { bvid: m[1] } : { aid: Number(m[2]) };
+}
+
+/**
  * Hands out pool videos in batches, optionally limited to part of the pool
  * (one section, say).
  *
@@ -141,6 +154,33 @@ export function inEra(video, key) {
   if (!key) return true;
   const era = ERAS.find((e) => e.key === key);
   return !!era && video.year != null && video.year >= era.from && video.year <= era.to;
+}
+
+/**
+ * The homepage view a URL hash asks for: { tab, era } for a section tab
+ * (#game, #game/2012-2014), { tag } for a tag (#tag=实况), or {} for the home
+ * view.
+ */
+export function viewFromHash(hash, tabs) {
+  let h = String(hash ?? '').replace(/^#/, '');
+  try {
+    h = decodeURIComponent(h);
+  } catch {
+    // A hand-typed, half-encoded hash: use it as it is.
+  }
+  if (h.startsWith('tag=') && h.length > 4) return { tag: h.slice(4) };
+  const [key, era] = h.split('/');
+  const tab = tabs.find((t) => t.key === key);
+  if (!tab) return {};
+  return { tab, era: ERAS.some((e) => e.key === era) ? era : '' };
+}
+
+/** What 连播 plays from a homepage view: its name, and which videos are in it. */
+export function channelFor({ tab, era, tag } = {}) {
+  return {
+    name: tab ? `${tab.name}${era ? ` ${ERAS.find((e) => e.key === era).label}` : ''}` : tag ? `带「${tag}」的视频` : '全部老视频',
+    include: tab ? (v) => inZoneTab(v, tab) && inEra(v, era) : tag ? (v) => hasTag(v, tag) : () => true,
+  };
 }
 
 /** The videos uploaded first. */

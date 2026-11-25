@@ -4,7 +4,12 @@
 // existing cookies), injects the userscript the way a manager does at
 // document-start, and checks that the old-bilibili page replaced Bilibili's:
 // every video comes from the pool, no Bilibili API is called, "换一批" and the
-// section tabs work, and "新版首页" shows today's homepage once.
+// section tabs work, and "新版首页" shows today's homepage once. Then, on
+// Bilibili's video page of an old video from the pool: the old header in
+// place of Bilibili's, old bilibili's box of old videos in place of
+// Bilibili's recommendations, Bilibili's player left alone, and 连播 going on
+// to the next old video when the video ends; a video not in the pool keeps
+// Bilibili's page as it is.
 //
 // Usage: node scripts/check-home.mjs [--script dist/old-bilibili.user.js]
 //          [--pool pool/local/pool.json] [--shots <dir>] [--width 1920]
@@ -124,6 +129,51 @@ try {
   await sleep(4000);
   const back = await evaluate('document.title');
   check(back === 'old bilibili', 'the next visit shows old bilibili again');
+
+  // An old video's page on Bilibili.
+  const old = pool.find((v) => pool.some((w) => w.owner.mid === v.owner.mid && w.bvid !== v.bvid) && !(v.parts > 1));
+  await send('Page.navigate', { url: `https://www.bilibili.com/video/${old.bvid}/` });
+  await sleep(7000);
+  const videoPage = () => evaluate(`(() => {
+    const header = document.querySelector('#ob-old-header')?.shadowRoot;
+    const box = document.querySelector('#ob-old-box')?.shadowRoot;
+    const shown = (sel) => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== 'none'; };
+    return {
+      url: location.href,
+      old: document.documentElement.classList.contains('ob-old-video'),
+      header: header?.querySelectorAll('.ob-nav a[data-zone]').length ?? 0,
+      theirHeader: shown('#biliMainHeader'),
+      theirRecommendations: shown('.recommend-list-v1'),
+      player: shown('#bilibili-player'),
+      boxInPlace: !!document.querySelector('.right-container #ob-old-box'),
+      links: [...(box?.querySelectorAll('.ob-mini a.ob-title') ?? [])].map((a) => a.getAttribute('href')),
+    };
+  })()`);
+  const oldPage = await videoPage();
+  check(oldPage.old && oldPage.header > 0 && !oldPage.theirHeader && oldPage.player,
+    `an old video's page on Bilibili gets the old header, and keeps Bilibili's player (${oldPage.url})`);
+  check(oldPage.boxInPlace && !oldPage.theirRecommendations && oldPage.links.length > 0
+    && oldPage.links.every((href) => poolIds.has(/\/video\/(BV\w+)/.exec(href)?.[1])),
+  `beside it, old videos from the pool take the place of Bilibili's recommendations (${oldPage.links.length})`);
+  await shot('video-old.png');
+
+  await evaluate(`(() => {
+    const box = document.querySelector('#ob-old-box').shadowRoot.querySelector('[data-action="autoplay"]');
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    document.querySelector('#bilibili-player video')?.dispatchEvent(new Event('ended'));
+  })(); 0`).catch(() => {});
+  await sleep(7000);
+  const nextPage = await videoPage();
+  const nextId = /\/video\/(BV\w+)/.exec(nextPage.url)?.[1];
+  check(nextId !== old.bvid && poolIds.has(nextId) && nextPage.old, `连播 goes on to the next old video when the video ends (${nextId})`);
+
+  // A video that is not in the pool keeps Bilibili's page as it is.
+  await send('Page.navigate', { url: 'https://www.bilibili.com/video/av170001/' });
+  await sleep(7000);
+  const newPage = await videoPage();
+  check(!newPage.old && newPage.header === 0 && !newPage.boxInPlace && newPage.theirHeader,
+    `a video not in the pool keeps Bilibili's page as it is (${newPage.url})`);
 } finally {
   await browser.close();
 }

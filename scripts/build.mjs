@@ -53,6 +53,8 @@ const header = `// ==UserScript==
 // @match        https://www.bilibili.com/en/
 // @match        https://www.bilibili.com/en?*
 // @match        https://www.bilibili.com/en/?*
+// @match        https://www.bilibili.com/video/*
+// @match        https://www.bilibili.com/en/video/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
@@ -63,19 +65,21 @@ const userscript = `(() => {
 'use strict';
 ${POOL}
 ${constant('STYLE', read('src/style.css'))}
+${constant('VIDEO_STYLE', read('src/video.css'))}
 ${LOGO}
 ${TV}
 ${constant('FAVICON', `data:image/svg+xml,${encodeURIComponent(read('src/favicon.svg').trim())}`)}
 ${strip('src/core.js')}
-// The @match lines are broad enough to reach a few non-homepage paths
-// (/zh-Hans/video/..., for one); do nothing there.
-if (!isHomePage(location.href)) return;
+// The @match lines are broad enough to reach a few pages that are neither the
+// homepage nor a video page (/zh-Hans/video/..., for one); do nothing there.
+if (!isHomePage(location.href) && !videoPageOf(location.href)) return;
 // Run once per page. Writing the new document can make some injectors run
 // the script again in the same window, which would stop that document too.
 if (window.__oldBilibili) return;
 window.__oldBilibili = true;
 ${strip('src/words.js')}
 ${strip('src/page.js')}
+${strip('src/video.js')}
 ${strip('src/userscript.js')}
 })();
 `;

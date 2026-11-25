@@ -1,0 +1,28 @@
+/* The old look on Bilibili's own video page, for the pool's old videos (the
+   userscript; see src/video.js). Only Bilibili's frame changes: the
+   background, the header (old bilibili's takes its place) and the type. The
+   player, the toolbar, the description and the comments stay as Bilibili
+   draws them, and so do Bilibili's logos. */
+html.ob-old-video body {
+  background: #e4ebf1 repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 2px, transparent 2px 6px) !important;
+}
+html.ob-old-video #biliMainHeader,
+html.ob-old-video .bili-header--mini { display: none !important; }
+html.ob-old-video #mirror-vdcon {
+  background: #fff !important;
+  box-shadow: 0 0 0 1px #cdd9e3;
+}
+html.ob-old-video h1.video-title {
+  font: bold 20px/30px Tahoma, "SimSun", "宋体", "Songti SC", "STSong", serif !important;
+  color: #222 !important;
+}
+html.ob-old-video .video-info-detail,
+html.ob-old-video .video-desc-container,
+html.ob-old-video .video-tag-container {
+  font-family: Tahoma, "SimSun", "宋体", "Songti SC", "STSong", serif !important;
+}
+/* Bilibili's recommendations make way for old bilibili's box of old videos. */
+html.ob-old-video .next-play,
+html.ob-old-video .recommend-list-v1,
+html.ob-old-video .rec-footer { display: none !important; }
+#ob-old-box { display: block; margin: 16px 0; }
