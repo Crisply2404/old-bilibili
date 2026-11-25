@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app shows the website bundled inside it and opens every outside link
-     (videos, uploaders, search) in the Bilibili app or the browser. -->
+<!-- The app shows the website bundled inside it, which plays videos in
+     Bilibili's official player for other sites, and opens every outside link
+     (uploaders, search, 去 B 站看) in the Bilibili app or the browser. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.crisply2404.oldbilibili">
 

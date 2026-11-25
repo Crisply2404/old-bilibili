@@ -420,6 +420,14 @@ try {
     && Math.abs(phonePlay.player.height - (phonePlay.player.width * 9) / 16) <= 2 && phonePlay.bar < phonePlay.side && phonePlay.button >= 36,
   `on the phone the player fills the width at 16:9 with the buttons right under it (${Math.round(phonePlay.player.width)}×${Math.round(phonePlay.player.height)})`);
   await shot('site-phone-play.png');
+  const loginLink = () => evaluate(`!!document.querySelector('.ob-play-links [data-action="login"]')`);
+  const onSite = await loginLink();
+  await send('Emulation.setUserAgentOverride', {
+    userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 OldBilibiliApp/1',
+  });
+  await send('Page.reload');
+  await sleep(1500);
+  check(!onSite && await loginLink(), 'in the Android app the play page offers 登录 B 站 for 720P; on the site it does not');
 
   check(apiRequests.length === 0, `the page itself called no Bilibili API (${apiRequests.length})`);
 } finally {
