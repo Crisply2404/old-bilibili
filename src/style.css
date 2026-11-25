@@ -558,3 +558,110 @@ h2 { margin: 0; font-size: 14px; }
   .ob-footer-cols { gap: 0; justify-content: space-around; }
   .ob-footer-cols dd { line-height: 24px; }
 }
+
+/* The play page (website and app): the homepage's header and section tabs
+   stay, the rest gives way to a video page the way the site had them around
+   2012: the title over a crumb trail, the player with a side column, a row
+   of buttons under it and more videos below. */
+.ob-play[hidden] { display: none; }
+.ob-playing .ob-notice, .ob-playing .ob-jump, .ob-playing .ob-main, .ob-playing .ob-zones { display: none; }
+.ob-play {
+  background: #fff; padding: 10px 12px 14px;
+  border: 1px solid #cdd9e3; border-top: 0;
+}
+.ob-crumbs { color: #999; }
+.ob-crumbs a { color: #6c8193; }
+.ob-play-title { margin: 4px 0 2px; color: #222; font-size: 20px; line-height: 28px; font-weight: bold; overflow-wrap: anywhere; }
+.ob-play-info { display: flex; flex-wrap: wrap; gap: 2px 16px; color: #888; }
+.ob-play-info b { color: #e5700a; font-weight: normal; }
+.ob-play-body { display: flex; gap: 12px; align-items: flex-start; margin-top: 10px; }
+.ob-player {
+  position: relative; flex: none; width: 728px; height: 410px;
+  background: #000; border: 1px solid #222; box-shadow: 1px 1px 4px rgba(0,0,0,.35);
+}
+.ob-player iframe { display: block; width: 100%; height: 100%; border: 0; }
+.ob-countdown {
+  position: absolute; left: 0; right: 0; bottom: 48px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  padding: 8px 12px; background: rgba(0,0,0,.78); color: #fff;
+}
+.ob-countdown[hidden] { display: none; }
+.ob-countdown span { flex: 1; min-width: 0; }
+.ob-countdown b { color: #ffd2e2; }
+.ob-countdown i { font-style: normal; color: #f25d8e; font-weight: bold; }
+.ob-countdown button {
+  padding: 2px 10px; border: 1px solid #888; border-radius: 3px;
+  background: linear-gradient(#5a5a5a, #2e2e2e); color: #fff; font: 12px/18px Tahoma, "SimSun", "宋体", "Songti SC", serif; cursor: pointer;
+}
+.ob-countdown button:hover { border-color: #f25d8e; color: #ffd2e2; }
+.ob-play-side { flex: 1; min-width: 0; border: 1px solid #ccd8e2; }
+.ob-play-side h3 {
+  margin: 0; height: 28px; padding: 0 8px; line-height: 28px; font-size: 13px; color: #333;
+  background: linear-gradient(#ffffff, #e8eff5); border-bottom: 1px solid #ccd8e2;
+}
+.ob-mini { padding: 4px 8px; }
+.ob-mini li {
+  display: grid; grid-template-columns: 86px 1fr; column-gap: 8px; align-content: start;
+  padding: 5px 0; border-bottom: 1px dashed #e2e2e2;
+}
+.ob-mini li:last-child { border-bottom: 0; }
+.ob-mini li > :not(.ob-thumb) { grid-column: 2; }
+.ob-mini .ob-thumb { grid-row: 1 / span 2; width: 80px; height: 60px; padding: 2px; box-shadow: none; }
+.ob-mini .ob-thumb img { width: 80px; height: 60px; }
+.ob-mini .ob-dur { right: 3px; bottom: 3px; font-size: 10px; line-height: 14px; }
+.ob-mini .ob-title { height: 38px; margin: 0; }
+.ob-mini .ob-empty { display: block; padding: 12px 0; }
+.ob-then { display: block; padding: 6px 8px 8px; border-top: 1px solid #e1e9f0; }
+.ob-play-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  margin: 10px 0 12px; padding-bottom: 10px; border-bottom: 1px dashed #d5dde4;
+}
+.ob-play-bar .ob-btn { padding: 3px 22px; }
+.ob-autoplay { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.ob-autoplay input { margin: 0; }
+.ob-channel-name, .ob-autoplay-note { color: #888; }
+.ob-play-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-left: auto; }
+.ob-play-more .ob-grid { grid-template-columns: repeat(5, 168px); }
+.ob-play-missing { padding: 60px 0; text-align: center; color: #666; font-size: 14px; }
+
+@media (max-width: 979px) {
+  .ob-play { padding: 0; border: 0; }
+  .ob-play-head { padding: 8px 8px 0; }
+  .ob-crumbs { font-size: 13px; }
+  .ob-play-title { font-size: 18px; line-height: 25px; }
+  .ob-play-info { font-size: 13px; gap: 0 12px; }
+  .ob-play-body { display: block; margin-top: 8px; }
+  .ob-player { width: auto; height: auto; aspect-ratio: 16 / 9; border: 0; box-shadow: none; }
+  .ob-countdown { bottom: 40px; padding: 6px 8px; font-size: 14px; }
+  .ob-countdown button { height: 32px; padding: 0 10px; font-size: 14px; }
+  .ob-play-bar { margin: 0; padding: 8px; gap: 8px 14px; font-size: 15px; }
+  .ob-play-bar .ob-btn { width: auto; height: 36px; padding: 0 20px; }
+  .ob-autoplay input { width: 18px; height: 18px; }
+  .ob-play-links { margin-left: 0; }
+  .ob-play-links a { text-decoration: underline; }
+  .ob-play-side { border: 0; }
+  .ob-play-side h3 {
+    height: 32px; line-height: 32px; font-size: 15px;
+    background: linear-gradient(#f7fafc, #e4edf4); border-top: 1px solid #cddcea; border-bottom: 1px solid #cddcea;
+  }
+  .ob-mini { padding: 0 8px; }
+  .ob-mini li { grid-template-columns: 110px 1fr; column-gap: 10px; padding: 9px 0; border-bottom-color: #d5dde4; }
+  .ob-mini .ob-thumb { width: 104px; height: 78px; }
+  .ob-mini .ob-thumb img { width: 104px; height: 78px; }
+  .ob-mini .ob-title { height: auto; max-height: 42px; font-size: 15px; line-height: 21px; }
+  .ob-then { padding: 8px; font-size: 15px; text-decoration: underline; }
+  .ob-play-more { margin-top: 8px; }
+  .ob-play-more .ob-grid { display: block; }
+  .ob-play-missing { padding: 40px 8px; font-size: 15px; }
+}
+
+/* On phones the buttons come right under the player, before the side list. */
+@media (max-width: 979px) {
+  .ob-play:not([hidden]) { display: flex; flex-direction: column; }
+  .ob-play-body { display: contents; }
+  .ob-play-head { order: 1; }
+  .ob-player { order: 2; margin-top: 8px; }
+  .ob-play-bar { order: 3; }
+  .ob-play-side { order: 4; }
+  .ob-play-more { order: 5; }
+}

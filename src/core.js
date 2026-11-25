@@ -71,6 +71,13 @@ export function createPicker(pool, { seen = [], random = Math.random, onSeen } =
       onSeen?.([...seenIds]);
       return batch;
     },
+    /** Counts a video as seen that was opened some other way (a link, say). */
+    see(bvid) {
+      if (!ids.has(bvid)) return;
+      seenIds.add(bvid);
+      shownThisPage.add(bvid);
+      onSeen?.([...seenIds]);
+    },
   };
 }
 
@@ -144,6 +151,17 @@ export function earliest(pool, n) {
 /** The most played videos. */
 export function topByViews(pool, n) {
   return [...pool].sort((a, b) => (b.stat?.view ?? 0) - (a.stat?.view ?? 0)).slice(0, n);
+}
+
+/** The uploader's other videos, most played first. */
+export function byUploader(pool, video, n) {
+  return topByViews(pool.filter((v) => v.owner.mid === video.owner.mid && v.bvid !== video.bvid), n);
+}
+
+/** Other videos from the same broad section, made the same year, most played first. */
+export function sameZoneAndYear(pool, video, n) {
+  const zone = zoneOf(video);
+  return topByViews(pool.filter((v) => v.bvid !== video.bvid && v.year === video.year && zoneOf(v) === zone), n);
 }
 
 /** Uploaders with the most videos in the pool. */
@@ -326,6 +344,33 @@ function seededRandom(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/**
+ * Bilibili's official player for other sites, playing a video by itself
+ * (with sound where the browser allows it), with the danmaku on.
+ */
+export function playerUrl(bvid) {
+  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(bvid)}&page=1&autoplay=1&danmaku=1&high_quality=1`;
+}
+
+// The video playing on the website is in the URL as #video/BV….
+const PLAY_HASH = /^#?video\/(BV[0-9A-Za-z]{10})$/;
+
+/** The video a URL hash plays, or null. */
+export function playingIn(hash) {
+  return PLAY_HASH.exec(hash ?? '')?.[1] ?? null;
+}
+
+/**
+ * Bilibili's homepage around the year a video was made, in the Wayback
+ * Machine: bilibili.us at the end of 2010 (the earliest the archive has),
+ * bilibili.tv in 2011–2013 and bilibili.com after, each in June.
+ */
+export function homepageThen(year) {
+  const y = Math.min(Math.max(year ?? 2010, 2010), OLD_BEFORE - 1);
+  const host = y <= 2010 ? 'bilibili.us' : y <= 2013 ? 'www.bilibili.tv' : 'www.bilibili.com';
+  return { year: y, url: `https://web.archive.org/web/${y <= 2010 ? '20101201' : `${y}0601`}000000/http://${host}/` };
 }
 
 /** One video at random, for 手气不错. */

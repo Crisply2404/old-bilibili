@@ -7,23 +7,33 @@
 // screen of 强力推荐 slides and 那年今日, the recommendation grid beside a
 // column of ranking, tags and uploaders, and then one block per section.
 //
-// Every video links to its page on Bilibili; nothing is played here. Covers
-// come from Bilibili's image servers, requested without a Referer so they
-// load on any site.
+// Every video links to its page on Bilibili. The website (and the app, which
+// shows the website) plays a video on a page of its own instead, in
+// Bilibili's official player for other sites; the userscript follows the
+// link. Covers come from Bilibili's image servers, requested without a
+// Referer so they load on any site.
 import {
   createPicker, zoneTabs, inZoneTab, zoneOf, ERAS, inEra, topByViews, earliest, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
   seasonOf, SEASON_NAMES, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
+  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen,
 } from './core.js';
 import { NOTICES, TAGLINES, SEARCH_HINTS } from './words.js';
 
 const SEEN_KEY = 'old-bilibili:seen';
+const HIDDEN_KEY = 'old-bilibili:hidden';
+const AUTOPLAY_KEY = 'old-bilibili:autoplay';
 const BATCH = 20;
 const ZONE_CARDS = 8;
 const ZONE_LIST = 10;
 const SLIDES = 5;
 const THIS_DAY = 4;
 const TAGS = 20;
+const BY_UPLOADER = 5;
+const SAME_YEAR = 10;
+// 连播 moves on this long after a video's length has run, to let it load first.
+const SLACK = 4000;
+const COUNTDOWN = 5;
 const REPO = 'https://github.com/Crisply2404/old-bilibili';
 
 export function storageGet(storage, key) {
@@ -40,6 +50,21 @@ export function storageSet(storage, key, value) {
   } catch {
     // Without storage the page still works; it just may repeat videos.
   }
+}
+
+function loadList(key) {
+  try {
+    const list = JSON.parse(storageGet(localStorage, key) ?? '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The pool without the videos this viewer marked as not playing (看不了). */
+export function playablePool(pool) {
+  const hidden = new Set(loadList(HIDDEN_KEY));
+  return pool.filter((v) => !hidden.has(v.bvid));
 }
 
 /** Links to the parts of Bilibili a viewer reaches from the top bar. */
@@ -59,7 +84,7 @@ const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random(
  * The page's markup, to go inside <body>. `topLeft` and `topRight` are HTML
  * for the two ends of the top bar; `logo` and `tv` are SVG markup.
  */
-export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), random = Math.random }) {
+export function pageHtml(pool, { logo, tv, topLeft, topRight, play = false, now = new Date(), random = Math.random }) {
   const season = seasonOf(now);
   const stats = poolStats(pool);
   const notice = NOTICES[0];
@@ -119,6 +144,7 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), 
         <h2><span class="ob-view-name">推荐视频</span><span class="ob-en ob-view-en">Recommend</span></h2>
         <span class="ob-tagline"></span>
         <span class="ob-eras" hidden>${eraButtons()}</span>
+        ${play ? '<a class="ob-more ob-channel" href="#" data-action="channel" title="一个接一个地放下去">连播</a>' : ''}
         <a class="ob-more" href="#" data-action="more">换一批</a>
       </div>
       <ul class="ob-grid"></ul>
@@ -141,7 +167,7 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), 
   </div>
 </div>
 <div class="ob-wrap ob-zones">
-  ${tabs.map(zoneBlock).join('')}
+  ${tabs.map((t) => zoneBlock(t, play)).join('')}
 </div>
 <div class="ob-footer"><div class="ob-wrap">
   <div class="ob-footer-cols">
@@ -157,26 +183,22 @@ export function pageHtml(pool, { logo, tv, topLeft, topRight, now = new Date(), 
       <dd><a href="#" data-action="lucky">手气不错</a></dd>
       <dd><a href="#" data-action="top">返回顶部</a></dd></dl>
   </div>
-  <p>声明：本站不存放、不播放任何视频，所有视频都链接到哔哩哔哩播放，版权归原作者。</p>
+  <p>声明：本站不存放任何视频，视频都用哔哩哔哩官方的播放器播放，版权归原作者。</p>
   <p>非官方页面，与哔哩哔哩无关。old bilibili</p>
 </div></div>
 <a class="ob-tv" href="#" data-action="top" title="回到顶部">${tv}</a>`;
 }
 
-/** Fills the grid and wires up the tabs, slides and buttons of a page drawn by pageHtml. */
-export function startPage(root, pool, { random = Math.random } = {}) {
+/**
+ * Fills the grid and wires up the tabs, slides and buttons of a page drawn by
+ * pageHtml. With `play`, videos open on the page's own play page (see
+ * startPlayer); `app` is the Android app showing the page.
+ */
+export function startPage(root, pool, { random = Math.random, play = false, app = false } = {}) {
   const tabs = zoneTabs(pool);
-  const loadSeen = () => {
-    try {
-      const list = JSON.parse(storageGet(localStorage, SEEN_KEY) ?? '[]');
-      return Array.isArray(list) ? list : [];
-    } catch {
-      return [];
-    }
-  };
   const seenCount = root.querySelector('.ob-seen-count');
   const picker = createPicker(pool, {
-    seen: loadSeen(),
+    seen: loadList(SEEN_KEY),
     random,
     onSeen: (list) => {
       storageSet(localStorage, SEEN_KEY, JSON.stringify(list));
@@ -244,15 +266,40 @@ export function startPage(root, pool, { random = Math.random } = {}) {
   };
   const zoneBlocks = [...root.querySelectorAll('.ob-zone')];
 
+  // What 连播 plays: the videos of a view of the homepage.
+  const channelOf = ({ tab, era, tag }) => ({
+    name: tab ? `${tab.name}${era ? ` ${ERAS.find((e) => e.key === era).label}` : ''}` : tag ? `带「${tag}」的视频` : '全部老视频',
+    include: tab ? (v) => inZoneTab(v, tab) && inEra(v, era) : tag ? (v) => hasTag(v, tag) : () => true,
+  });
+  const player = play ? startPlayer(root, pool, picker, { tabs, app, channelOf }) : null;
+
   const slides = startSlides(root.querySelector('.ob-slides'));
   startNotices(root.querySelector('.ob-notice-text'));
   startJumpHighlight(root);
 
   root.addEventListener('click', (e) => {
+    // On the website a plain click on a video plays it here; a click with a
+    // modifier key, or on a link marked as going out, still opens Bilibili.
+    const link = player && e.target.closest('a[href^="https://www.bilibili.com/video/"]:not([data-out])');
+    if (link && !(e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+      e.preventDefault();
+      player.play(/video\/(BV\w+)/.exec(link.href)[1], currentView());
+      return;
+    }
     const target = e.target.closest('[data-action], [data-jump], [data-slide], [data-era], [data-order]');
     if (!target) return;
     const { action, jump, slide, era, order } = target.dataset;
     const block = target.closest('.ob-zone');
+    if (player && action === 'channel') {
+      e.preventDefault();
+      const view = block ? {
+        tab: tabs.find((t) => t.key === block.dataset.zone),
+        era: block.querySelector('.ob-eras .ob-on')?.dataset.era ?? '',
+      } : currentView();
+      player.channel(channelOf(view));
+      return;
+    }
+    if (player?.handle(action, e)) return;
     if (era !== undefined && block) {
       markEra(block.querySelector('.ob-eras'), era);
       fillZone(block);
@@ -269,6 +316,9 @@ export function startPage(root, pool, { random = Math.random } = {}) {
     } else if (action === 'top') {
       e.preventDefault();
       window.scrollTo(0, 0);
+    } else if (action === 'lucky' && player) {
+      e.preventDefault();
+      player.play(pickRandom(pool, random).bvid, {});
     } else if (action === 'lucky') {
       // Point the link at a random video just before the browser follows it.
       target.href = videoUrl(pickRandom(pool, random));
@@ -301,10 +351,254 @@ export function startPage(root, pool, { random = Math.random } = {}) {
     if (location.hash.length > 1) recommend.scrollIntoView({ block: 'start' });
     else window.scrollTo(0, 0);
   };
-  window.addEventListener('hashchange', showViewAndScroll);
-  if (location.hash.length > 1) showViewAndScroll();
-  else showView();
+  // The homepage view the play page was opened from: going back to it shows
+  // the page as it was left, rather than a new batch.
+  let homeHash = playingIn(location.hash) ? '' : location.hash;
+  window.addEventListener('hashchange', () => {
+    const bvid = player && playingIn(location.hash);
+    if (bvid) {
+      player.open(bvid);
+      return;
+    }
+    if (player?.isOpen()) {
+      player.close();
+      if (location.hash === homeHash) return;
+    }
+    homeHash = location.hash;
+    showViewAndScroll();
+  });
+  if (player && playingIn(location.hash)) {
+    showView();
+    player.open(playingIn(location.hash));
+  } else if (location.hash.length > 1) {
+    showViewAndScroll();
+  } else {
+    showView();
+  }
   zoneBlocks.forEach(fillZone);
+}
+
+/**
+ * The play page of the website: the video in Bilibili's official player for
+ * other sites, the uploader's other old videos beside it and that year's
+ * videos from the same section under it, as #video/BV… in the URL so the
+ * back button returns to the homepage as it was.
+ *
+ * 连播 plays one video after another from a channel (a section, a stretch of
+ * years, a tag, or everything). Bilibili's player tells the page nothing,
+ * not even when a video ends, so the next one is due once the video's
+ * length has passed since its player loaded; a few seconds before switching
+ * the page says what comes next and lets the viewer stay. The player plays
+ * only the first part of a video in parts (分P), so for those that length is
+ * the first part's; 连播 leaves out the ones whose first part's length the
+ * pool does not know.
+ */
+function startPlayer(root, pool, picker, { tabs, app, channelOf }) {
+  const layer = document.createElement('div');
+  layer.className = 'ob-wrap ob-play';
+  layer.hidden = true;
+  root.querySelector('.ob-nav').after(layer);
+  const byId = new Map(pool.map((v) => [v.bvid, v]));
+  const hidden = new Set(loadList(HIDDEN_KEY));
+  let current = null;
+  let channel = channelOf({});
+  let autoplay = storageGet(localStorage, AUTOPLAY_KEY) === '1';
+  let loadedAt = 0;
+  let timer = 0;
+  let ticker = 0;
+  let upcoming = null;
+  let scrollBack = 0;
+
+  const isOpen = () => !layer.hidden;
+  const playable = (v) => !hidden.has(v.bvid) && v.bvid !== current?.bvid;
+  const go = (bvid) => {
+    location.hash = `video/${bvid}`;
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    clearInterval(ticker);
+    timer = 0;
+    ticker = 0;
+  };
+  const countdownBox = () => layer.querySelector('.ob-countdown');
+
+  /**
+   * Picks the next video of the channel, leaving out this one and the ones
+   * marked 看不了; for 连播, also the ones it cannot time.
+   */
+  const pickNext = (timed = autoplay) => {
+    const ok = (v) => playable(v) && (!timed || playLength(v) > 0);
+    return picker.next(1, (v) => ok(v) && channel.include(v))[0] ?? picker.next(1, ok)[0];
+  };
+
+  function countdown() {
+    upcoming = pickNext();
+    const box = countdownBox();
+    if (!upcoming || !box) return;
+    let left = COUNTDOWN;
+    box.innerHTML = `<span>下一个：<b>${escapeHtml(upcoming.title)}</b>，<i>${left}</i> 秒后开始</span>
+      <button type="button" data-action="next-now">现在就放</button><button type="button" data-action="stay">不了，看完这个</button>`;
+    box.hidden = false;
+    ticker = setInterval(() => {
+      left--;
+      if (left > 0) {
+        box.querySelector('i').textContent = left;
+      } else {
+        stop();
+        go(upcoming.bvid);
+      }
+    }, 1000);
+  }
+
+  /** Schedules the next video, when 连播 is on, for when this one should have ended. */
+  function arm() {
+    stop();
+    if (!autoplay || !current || !loadedAt || !playLength(current)) return;
+    timer = setTimeout(countdown, Math.max(0, loadedAt + playLength(current) * 1000 + SLACK - COUNTDOWN * 1000 - Date.now()));
+  }
+
+  function open(bvid) {
+    if (!isOpen()) {
+      scrollBack = window.scrollY;
+      root.classList.add('ob-playing');
+      layer.hidden = false;
+    }
+    stop();
+    current = byId.get(bvid) ?? null;
+    loadedAt = 0;
+    layer.innerHTML = current ? playHtml(current, { pool, tabs, app, autoplay, channel }) : missingHtml(bvid);
+    document.title = current ? `${current.title} - old bilibili` : 'old bilibili';
+    window.scrollTo(0, 0);
+    if (!current) return;
+    picker.see(current.bvid);
+    layer.querySelector('iframe').addEventListener('load', () => {
+      loadedAt = Date.now();
+      arm();
+    }, { once: true });
+  }
+
+  function close() {
+    stop();
+    current = null;
+    layer.innerHTML = '';
+    layer.hidden = true;
+    root.classList.remove('ob-playing');
+    document.title = 'old bilibili';
+    window.scrollTo(0, scrollBack);
+  }
+
+  layer.addEventListener('change', (e) => {
+    if (e.target.dataset.action !== 'autoplay') return;
+    autoplay = e.target.checked;
+    storageSet(localStorage, AUTOPLAY_KEY, autoplay ? '1' : '0');
+    if (!autoplay) countdownBox()?.setAttribute('hidden', '');
+    arm();
+  });
+
+  return {
+    isOpen,
+    open,
+    close,
+    /** Plays a video picked from the homepage view it was clicked in (or, on the play page, keeps the channel). */
+    play(bvid, view) {
+      if (!isOpen()) channel = channelOf(view);
+      go(bvid);
+    },
+    /** Starts 连播 on a channel, with its first video. */
+    channel(next) {
+      channel = next;
+      autoplay = true;
+      storageSet(localStorage, AUTOPLAY_KEY, '1');
+      const first = pickNext();
+      if (first) go(first.bvid);
+    },
+    /** The play page's own buttons; true when the click was one of them. */
+    handle(action, e) {
+      if (!isOpen() || !['next', 'next-now', 'stay', 'broken'].includes(action)) return false;
+      e.preventDefault();
+      if (action === 'stay') {
+        stop();
+        countdownBox().hidden = true;
+        return true;
+      }
+      if (action === 'broken' && current) {
+        hidden.add(current.bvid);
+        storageSet(localStorage, HIDDEN_KEY, JSON.stringify([...hidden]));
+      }
+      const next = action === 'next-now' && upcoming ? upcoming : pickNext(false);
+      stop();
+      if (next) go(next.bvid);
+      return true;
+    },
+  };
+}
+
+/** How long the player plays a video: the first part of one in parts, or 0 when that is not known. */
+function playLength(v) {
+  return v.parts > 1 ? v.firstPart ?? 0 : v.duration;
+}
+
+/** A play page for a video that is not in the pool (any more). */
+function missingHtml(bvid) {
+  return `<div class="ob-play-missing">
+  <p>这个视频不在 old bilibili 收录的老视频里，可能已经移出去了。</p>
+  <p><a href="${videoUrl({ bvid })}" target="_blank" data-out>去 B 站看看</a> | <a href="#">回首页</a></p>
+</div>`;
+}
+
+function playHtml(v, { pool, tabs, app, autoplay, channel }) {
+  const zone = zoneOf(v);
+  const tab = tabs.find((t) => t.zones.includes(zone));
+  const zoneName = tab?.key === zone ? tab.name : '其他';
+  const title = escapeHtml(v.title);
+  const then = homepageThen(v.year);
+  const byUp = byUploader(pool, v, BY_UPLOADER);
+  const sameYear = sameZoneAndYear(pool, v, SAME_YEAR);
+  return `<div class="ob-play-head">
+  <div class="ob-crumbs"><a href="#">首页</a> &gt; ${tab ? `<a href="#${tab.key}">${tab.name}</a>` : zoneName} &gt; <span>${v.year ?? ''} 年</span></div>
+  <h1 class="ob-play-title">${title}</h1>
+  <div class="ob-play-info">
+    <span>UP主：<a href="https://space.bilibili.com/${v.owner.mid}" target="_blank">${escapeHtml(v.owner.name)}</a></span>
+    <span>投稿：${dateLabel(v)}</span>
+    <span>播放：<b>${formatCount(v.stat?.view)}</b></span>
+    <span>弹幕：<b>${formatCount(v.stat?.danmaku)}</b></span>
+    <span>时长：${formatDuration(v.duration)}</span>
+    ${v.parts > 1 ? `<span>分P：共 ${v.parts}P，这里放第 1P</span>` : ''}
+  </div>
+</div>
+<div class="ob-play-body">
+  <div class="ob-player">
+    <iframe src="${escapeHtml(playerUrl(v.bvid))}" title="${title}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    <div class="ob-countdown" hidden></div>
+  </div>
+  <div class="ob-play-side">
+    <h3>UP主的其他老视频</h3>
+    <ul class="ob-mini">${byUp.length ? byUp.map(miniItem).join('') : '<li class="ob-empty">收录里只有这一个。</li>'}</ul>
+    <a class="ob-then" href="${then.url}" target="_blank" rel="noopener">${then.year} 年的 B 站首页 &gt;</a>
+  </div>
+</div>
+<div class="ob-play-bar">
+  <button class="ob-btn" type="button" data-action="next">下一个</button>
+  <label class="ob-autoplay"><input type="checkbox" data-action="autoplay"${autoplay ? ' checked' : ''}>连播</label>
+  ${playLength(v) ? '' : '<span class="ob-autoplay-note">（分P视频：放完第 1P 不会自己换，请点下一个）</span>'}
+  <span class="ob-channel-name">频道：${escapeHtml(channel.name)}</span>
+  <span class="ob-play-links">
+    <a href="${videoUrl(v)}" target="_blank" data-out title="清晰度更高，也能发弹幕、看评论">去 B 站看</a>
+    ${app ? '<a href="https://passport.bilibili.com/login" data-action="login" title="登录以后这里能看 720P">登录 B 站</a>' : ''}
+    <a href="#" data-action="broken" title="以后不再出现这个视频">看不了？换一个</a>
+  </span>
+</div>
+<div class="ob-box ob-play-more">
+  <div class="ob-box-title"><h2>${v.year ?? ''} 年的${zoneName}</h2></div>
+  <ul class="ob-grid">${sameYear.length ? sameYear.map(card).join('') : '<li class="ob-empty">这一年这个分区没有别的了。</li>'}</ul>
+</div>`;
+}
+
+function miniItem(v) {
+  const title = escapeHtml(v.title);
+  return `<li><a class="ob-thumb" href="${videoUrl(v)}" target="_blank">${cover(v, 160, 120)}<span class="ob-dur">${formatDuration(v.duration)}</span></a>
+  <a class="ob-title" href="${videoUrl(v)}" target="_blank" title="${title}">${title}</a>
+  <div class="ob-meta">${v.year ?? ''} 年 · 播放:<b>${formatCount(v.stat?.view)}</b></div></li>`;
 }
 
 /** Lights up the chosen era among a set of era buttons. */
@@ -317,11 +611,12 @@ function eraButtons() {
     .map((e, i) => `<button type="button" data-era="${e.key}"${i === 0 ? ' class="ob-on"' : ''}>${e.label}</button>`).join('');
 }
 
-function zoneBlock(tab) {
+function zoneBlock(tab, play) {
   return `<div class="ob-box ob-zone" id="ob-zone-${tab.key}" data-zone="${tab.key}">
     <div class="ob-box-title">
       <h2>${tab.name}<span class="ob-en">${tab.en}</span></h2>
       <span class="ob-eras">${eraButtons()}</span>
+      ${play ? '<a class="ob-more ob-channel" href="#" data-action="channel" title="一个接一个地放下去">连播</a>' : ''}
       <a class="ob-more" href="#${tab.key}">更多</a>
     </div>
     <div class="ob-zone-body">

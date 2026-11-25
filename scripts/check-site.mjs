@@ -8,7 +8,11 @@
 // that the site can be installed and opens offline, and that the phone layout
 // fits the screen. Also checks the parts around the grid: the season, the
 // notice bar, the 强力推荐 slides, 那年今日, the tags, 手气不错, the section
-// blocks, the side links and the TV in the corner.
+// blocks, the side links and the TV in the corner; and the play page: a
+// video plays on the site in Bilibili's own player, back returns to the
+// homepage as it was, 连播 moves on by itself, 看不了 leaves a video out, and
+// the play page fits a phone. (Bilibili's player calls Bilibili's APIs from
+// its own frame; the page itself must not.)
 //
 // Usage: node scripts/check-site.mjs [--site dist/site] [--pool pool/local/pool.json] [--shots <dir>]
 import { createServer } from 'node:http';
@@ -19,6 +23,7 @@ import { parseArgs } from 'node:util';
 import { launch, checker, watchdog, sleep } from './lib/chrome.mjs';
 import {
   seasonOf, zoneTabs, inZoneTab, inEra, onThisDay, titleTags, hasTag, featured, topByViews, earliest,
+  playerUrl, playingIn, sameZoneAndYear,
 } from '../src/core.js';
 
 const { values } = parseArgs({
@@ -55,7 +60,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const URL_ = `http://127.0.0.1:${server.address().port}${PREFIX}`;
 
 const browser = await launch({ width: 1280, height: 900 });
-watchdog(180000, async () => {
+watchdog(240000, async () => {
   server.close();
   await browser.close();
 });
@@ -63,7 +68,10 @@ try {
   const { send, evaluate, on } = browser;
   const apiRequests = [];
   const coverRequests = [];
-  on('Network.requestWillBeSent', ({ request }) => {
+  let mainFrame = null;
+  on('Network.requestWillBeSent', ({ request, frameId }) => {
+    // Requests from Bilibili's player, in its own frame, are its business.
+    if (mainFrame && frameId !== mainFrame) return;
     const host = new URL(request.url).hostname;
     if (/^(api|data)\.bilibili\.com$/.test(host)) apiRequests.push(request.url);
     if (/\.hdslb\.com$/.test(host)) coverRequests.push(request);
@@ -105,6 +113,7 @@ try {
   // Desktop.
   await send('Page.navigate', { url: URL_ });
   await sleep(1500);
+  mainFrame = (await send('Page.getFrameTree')).frameTree.frame.id;
   const page = await evaluate(`({
     title: document.title,
     rank: document.querySelectorAll('#ob-rank li').length,
@@ -196,14 +205,90 @@ try {
     await evaluate(`location.hash = ''`);
     await sleep(300);
   }
-  const lucky = await evaluate(`(() => {
-    // Keep the browser from following the link; only where it points matters.
-    window.addEventListener('click', (e) => e.preventDefault(), { once: true });
-    const a = document.querySelector('.ob-lucky');
-    a.click();
-    return a.href;
-  })()`);
-  check(pool.some((v) => lucky === `https://www.bilibili.com/video/${v.bvid}`), '手气不错 opens a video from the pool');
+  await evaluate(`document.querySelector('.ob-lucky').click(); 0`);
+  await sleep(300);
+  const lucky = playingIn(await evaluate('location.hash'));
+  check(poolIds.has(lucky), `手气不错 plays a video from the pool (${lucky})`);
+  await evaluate(`location.hash = ''`);
+  await sleep(300);
+
+  // The play page.
+  const before = (await cards()).map((c) => c.bvid);
+  const clicked = pool.find((v) => v.bvid === before[2]);
+  await evaluate(`document.querySelectorAll('.ob-grid .ob-card a.ob-title')[2].click(); 0`);
+  await sleep(1500);
+  const played = await evaluate(`({
+    hash: location.hash,
+    title: document.title,
+    src: document.querySelector('.ob-player iframe')?.src,
+    homeHidden: getComputedStyle(document.querySelector('.ob-main')).display === 'none',
+    out: document.querySelector('.ob-play-links a[data-out]')?.href,
+    more: [...document.querySelectorAll('.ob-play-more .ob-card')].map((c) => c.dataset.bvid),
+  })`);
+  check(played.hash === `#video/${clicked.bvid}` && played.src === playerUrl(clicked.bvid) && played.homeHidden
+    && played.title === `${clicked.title} - old bilibili` && played.out === `https://www.bilibili.com/video/${clicked.bvid}`,
+  `clicking a video plays it on the site in Bilibili's own player, with a link out to Bilibili (${played.hash})`);
+  check(JSON.stringify(played.more) === JSON.stringify(sameZoneAndYear(pool, clicked, 10).map((v) => v.bvid)),
+    `under the player are that year's videos from the same section (${played.more.length})`);
+  await evaluate('history.back()');
+  await sleep(500);
+  const back = await evaluate(`({
+    home: getComputedStyle(document.querySelector('.ob-main')).display !== 'none',
+    player: !!document.querySelector('.ob-player'),
+    title: document.title,
+  })`);
+  check(back.home && !back.player && back.title === 'old bilibili'
+    && JSON.stringify((await cards()).map((c) => c.bvid)) === JSON.stringify(before), 'back returns to the homepage as it was');
+
+  // 连播, on the shortest video in one part: it says what is next and moves on by itself.
+  const short = [...pool].filter((v) => !(v.parts > 1)).sort((a, b) => a.duration - b.duration)[0];
+  await evaluate(`location.hash = 'video/${short.bvid}'; 0`);
+  await sleep(500);
+  await evaluate(`(() => {
+    const box = document.querySelector('[data-action="autoplay"]');
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+  })(); 0`);
+  let following = null;
+  let warned = false;
+  for (const end = Date.now() + (short.duration + 30) * 1000; Date.now() < end;) {
+    await sleep(500);
+    const now = await evaluate(`({ hash: location.hash, countdown: document.querySelector('.ob-countdown')?.hidden === false })`);
+    warned ||= now.countdown;
+    if (now.hash !== `#video/${short.bvid}`) {
+      following = playingIn(now.hash);
+      break;
+    }
+  }
+  check(warned && poolIds.has(following), `连播 says what comes next and moves on once a video has run (${short.duration}s, then ${following})`);
+  await evaluate(`localStorage.removeItem('old-bilibili:autoplay'); 0`);
+
+  // 连播 from a section block plays that section.
+  await evaluate(`location.hash = ''`);
+  await sleep(300);
+  const firstTab = tabs[0];
+  await evaluate(`document.querySelector('.ob-zone[data-zone="${firstTab.key}"] [data-action="channel"]').click(); 0`);
+  await sleep(800);
+  const channel = await evaluate(`({
+    hash: location.hash,
+    name: document.querySelector('.ob-channel-name')?.textContent,
+    on: document.querySelector('[data-action="autoplay"]')?.checked,
+  })`);
+  const channelVideo = pool.find((v) => v.bvid === playingIn(channel.hash));
+  check(channelVideo && inZoneTab(channelVideo, firstTab) && channel.name === `频道：${firstTab.name}` && channel.on,
+    `a section's 连播 plays that section, one after another (${channel.name})`);
+
+  // 看不了: the video is left out from then on.
+  await evaluate(`document.querySelector('[data-action="broken"]').click(); 0`);
+  await sleep(500);
+  const afterBroken = await evaluate(`({ hash: location.hash, hidden: JSON.parse(localStorage.getItem('old-bilibili:hidden') ?? '[]') })`);
+  await evaluate(`location.hash = ''; location.reload(); 0`);
+  await sleep(1500);
+  const counted = await evaluate(`Number(document.querySelector('.ob-notice-stats b').textContent)`);
+  check(afterBroken.hidden.includes(channelVideo?.bvid) && playingIn(afterBroken.hash) !== channelVideo?.bvid && counted === pool.length - 1,
+    `看不了 moves on and leaves the video out from then on (${counted} of ${pool.length})`);
+  await evaluate(`localStorage.removeItem('old-bilibili:hidden'); location.reload(); 0`);
+  await sleep(1500);
   // The section blocks under the grid.
   const blocks = await evaluate(`[...document.querySelectorAll('.ob-zone')].map((b) => ({
     zone: b.dataset.zone,
@@ -318,7 +403,25 @@ try {
   await shot('site-phone.png');
   await shot('site-phone-full.png', true);
 
-  check(apiRequests.length === 0, `no Bilibili API was called (${apiRequests.length})`);
+  await evaluate(`location.hash = 'video/${pool[0].bvid}'; 0`);
+  await sleep(1000);
+  const phonePlay = await evaluate(`(() => {
+    const rect = (sel) => document.querySelector(sel).getBoundingClientRect();
+    const { width, height } = rect('.ob-player');
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      player: { width, height },
+      bar: rect('.ob-play-bar').top,
+      side: rect('.ob-play-side').top,
+      button: rect('.ob-play-bar .ob-btn').height,
+    };
+  })()`);
+  check(phonePlay.scrollWidth <= phone.viewport && Math.abs(phonePlay.player.width - phone.viewport) <= 1
+    && Math.abs(phonePlay.player.height - (phonePlay.player.width * 9) / 16) <= 2 && phonePlay.bar < phonePlay.side && phonePlay.button >= 36,
+  `on the phone the player fills the width at 16:9 with the buttons right under it (${Math.round(phonePlay.player.width)}×${Math.round(phonePlay.player.height)})`);
+  await shot('site-phone-play.png');
+
+  check(apiRequests.length === 0, `the page itself called no Bilibili API (${apiRequests.length})`);
 } finally {
   server.close();
   await browser.close();

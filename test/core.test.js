@@ -4,6 +4,7 @@ import {
   isHomePage, createPicker, zoneOf, zoneTabs, inZoneTab, inEra, earliest, topByViews, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
   seasonOf, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
+  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen,
 } from '../src/core.js';
 
 let nextAid = 1;
@@ -268,4 +269,42 @@ test('a lucky pick is any video in the pool', () => {
 test('pool numbers count every video and find the earliest year', () => {
   const pool = [video('a', { year: 2011 }), video('b', { year: null, pubdate: cst('2009-07-01T00:00:00') }), video('c', { year: 2008 })];
   assert.deepEqual(poolStats(pool), { count: 3, firstYear: 2008 });
+});
+
+test('a video opened some other way counts as seen, so the next batches leave it out', () => {
+  const pool = many(4, 'v');
+  const saved = [];
+  const picker = createPicker(pool, { random: seq(0.5), onSeen: (list) => saved.push(list) });
+  picker.see('v2');
+  picker.see('nope');
+  assert.deepEqual(saved, [['v2']]);
+  assert.ok(!ids(picker.next(3)).includes('v2'));
+});
+
+test('the play page lists the uploader\'s other videos and the same section\'s from that year', () => {
+  const pool = [
+    video('a', { mid: 1, view: 5, tid: 17, year: 2012 }), video('b', { mid: 1, view: 50, tid: 22, year: 2010 }),
+    video('c', { mid: 2, view: 9, tid: 65, year: 2012 }), video('d', { mid: 3, view: 1, tid: 17, year: 2013 }),
+    video('e', { mid: 1, view: 7, tid: 171, year: 2012 }),
+  ];
+  assert.deepEqual(ids(byUploader(pool, pool[0], 5)), ['b', 'e']);
+  assert.deepEqual(ids(sameZoneAndYear(pool, pool[0], 5)), ['c', 'e']);
+});
+
+test('plays with Bilibili\'s own player, and finds the video in the URL', () => {
+  assert.equal(playerUrl('BV1xx411c7mD'),
+    'https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&page=1&autoplay=1&danmaku=1&high_quality=1');
+  assert.equal(playingIn('#video/BV1xx411c7mD'), 'BV1xx411c7mD');
+  assert.equal(playingIn('video/BV1xx411c7mD'), 'BV1xx411c7mD');
+  assert.equal(playingIn('#game'), null);
+  assert.equal(playingIn('#video/BV1xx'), null);
+  assert.equal(playingIn(''), null);
+});
+
+test('links to Bilibili\'s homepage of the year a video was made, as the Wayback Machine has it', () => {
+  assert.deepEqual(homepageThen(2009), { year: 2010, url: 'https://web.archive.org/web/20101201000000/http://bilibili.us/' });
+  assert.deepEqual(homepageThen(2012), { year: 2012, url: 'https://web.archive.org/web/20120601000000/http://www.bilibili.tv/' });
+  assert.deepEqual(homepageThen(2016), { year: 2016, url: 'https://web.archive.org/web/20160601000000/http://www.bilibili.com/' });
+  assert.equal(homepageThen(2020).year, 2017);
+  assert.equal(homepageThen(null).year, 2010);
 });
