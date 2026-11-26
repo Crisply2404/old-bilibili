@@ -2,7 +2,11 @@
 // shell in android/. Calls the Android SDK's command-line tools directly, with
 // no Gradle, so it needs only a JDK and two SDK packages.
 //
-// Usage: node scripts/build-android.mjs [--site dist/site] [--out dist/old-bilibili.apk]
+// Usage: node scripts/build-android.mjs [--site dist/site] [--out dist/old-bilibili.apk] [--debuggable]
+//
+// --debuggable builds a copy for trying on a phone over adb: Android marks it
+// debuggable, and the app then lets Chrome's DevTools (chrome://inspect, or
+// adb forward) look into its page. Never for a release.
 //
 // Run `npm run build` first. Needs a JDK 17 or newer (JAVA_HOME) and an
 // Android SDK (ANDROID_HOME) with "platforms;android-35" and
@@ -22,9 +26,11 @@ import { parseArgs } from 'node:util';
 const { values } = parseArgs({
   options: {
     site: { type: 'string', default: 'dist/site' },
-    out: { type: 'string', default: 'dist/old-bilibili.apk' },
+    out: { type: 'string' },
+    debuggable: { type: 'boolean', default: false },
   },
 });
+values.out ??= values.debuggable ? 'dist/old-bilibili-debuggable.apk' : 'dist/old-bilibili.apk';
 
 const firstExisting = (...paths) => paths.find((p) => p && existsSync(p));
 const JAVA_HOME = firstExisting(process.env.JAVA_HOME, '/opt/homebrew/opt/openjdk@21', '/opt/homebrew/opt/openjdk');
@@ -61,6 +67,7 @@ run(tool('aapt2'), [
   '--manifest', 'android/AndroidManifest.xml', '-A', join(work, 'assets'),
   '--min-sdk-version', '24', '--target-sdk-version', '35',
   '--version-code', String(versionCode), '--version-name', version,
+  ...(values.debuggable ? ['--debug-mode'] : []),
   join(work, 'res.zip'),
 ]);
 

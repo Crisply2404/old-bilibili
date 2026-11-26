@@ -102,11 +102,19 @@ npm run build:android
 
 写出 `dist/old-bilibili.apk`。没有设 `ANDROID_KEYSTORE` 时，用 `dist/android-debug.p12` 里的调试密钥签名，只适合自己试；安卓只认同一把密钥签的更新，正式发布要换成一直保存好的发布密钥（`ANDROID_KEYSTORE` 指向密钥库，密码放在 `ANDROID_KEYSTORE_PASS`）。
 
-装到手机上试：手机打开 USB 调试，连上电脑，然后
+装到手机上试：手机打开 USB 调试连上电脑，或者在「开发者选项」里打开「无线调试」，用「使用配对码配对设备」配好（`adb pair 手机上显示的IP:端口`，配对码自己输），然后
 
 ```bash
 adb install -r dist/old-bilibili.apk
 ```
+
+要看 app 里的页面出了什么事，打一个能调试的版本：
+
+```bash
+node scripts/build-android.mjs --debuggable
+```
+
+写出 `dist/old-bilibili-debuggable.apk`。装上以后，Chrome 的 `chrome://inspect` 能看到 app 里的页面；也可以 `adb forward tcp:9333 localabstract:webview_devtools_remote_<app 的进程号>`，再用 DevTools 协议连 `localhost:9333`。这个版本不能拿去发布。
 
 ## 几个坑
 
