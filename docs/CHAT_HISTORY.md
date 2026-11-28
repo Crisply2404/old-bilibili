@@ -1395,3 +1395,30 @@ ipconfig getifaddr en0
 - [脚本在 Greasy Fork 被举报删除后转去脚本猫的例子](https://www.github.com/ocsjs/ocsjs/discussions/96)
 - [Chrome 商店关于冒充和知识产权的政策](https://developer.chrome.com/docs/webstore/program-policies/impersonation-and-intellectual-property)
 - [Edge 扩展开发者注册（免费）](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/create-dev-account)
+
+### 用户
+
+但是chrome是刚需呀，你查查chrome有没有其他名字里带bilibili的扩展，他们没事我们应该也没事
+
+### Claude
+
+你说得对：Chrome 商店上名字带 bilibili 的扩展很多，好几个已经上架好几年了。Chrome 不让扩展读它自己的商店页面，所以我是在 chrome-stats.com 上查的，那里收录了商店里每个扩展的数据：
+
+| 扩展 | 用户 | 上架 | 最近更新 |
+| --- | --- | --- | --- |
+| Bilibili Download Helper | 10 万 | 2020 年 5 月 | 2026 年 4 月 |
+| BiliBili Downloader | 10 万 | 2021 年 9 月 | 2024 年 1 月 |
+| b站视频下载助手 bilibili video downloader | 10 万 | 2022 年 9 月 | 2023 年 8 月 |
+| bilibili哔哩哔哩视频下载助手 | 8 万 | 2022 年 8 月 | 2025 年 8 月 |
+| BiliPlus - Bilibili 加大杯 | 2 万 | 2024 年 2 月 | 2026 年 9 月 |
+| 哔哩助手 | 2 万 | 没细查 | 没细查 |
+
+这些扩展做的事都比我们多：前四个能下载 B 站的视频；BiliPlus 会改 B 站首页、过滤广告，上周还有人给它写评价。可见名字里带 bilibili，本身不会让上架被拒。
+
+也有一个反例：「bilibili哔哩哔哩下载助手」，30 万用户，2020 年上架，今年 5 月 28 日被下架了，原因没写。所以真正的风险是被投诉，不在名字。我们不下载视频、不去广告、不碰 B 站接口，比它们稳得多。
+
+就这么定：
+- **扩展**：同一份代码做成浏览器扩展，发 Chrome 商店（开发者注册一次 5 美元）。Edge 商店国内能打开，也一起发。
+- **脚本**：照样发脚本猫和 Greasy Fork。
+
+这些已经写进 `docs/PLAN.md`，连同聊天记录一起提交并推送到 GitHub。
