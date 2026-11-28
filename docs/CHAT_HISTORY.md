@@ -1356,3 +1356,42 @@ ipconfig getifaddr en0
 先改手机播放，因为现在手机上是坏的；然后合成池子、做审核页和 AI 打分；再定发布的几件事；最后实测、发布。
 
 这一轮代码没改，清单和聊天记录已经提交并推送到 GitHub。
+
+### 用户
+
+你觉得是发到greasy fork还是chrome扩展商店？为什么？你还有更好的想法吗？
+
+### Claude
+
+**Greasy Fork 还是 Chrome 扩展商店**
+
+两个都不是最好的选择，因为我们的网友主要在国内：
+
+- **Chrome 扩展商店**：国内打不开。注册要交 5 美元，上架要审核。它的政策不许冒充别家、不许用容易混淆的商标；我们名字带 bilibili，做的又是把 B 站首页换掉，B 站一投诉就可能下架。
+- **Greasy Fork**：2025 年 2 月起在国内也被封了，管理员开的备用地址 cn-greasyfork.org 也没撑住。它的规矩我们倒是符合：脚本不超过 2 MB、代码不能压缩；3,000 个视频的池子大约 0.9 MB，放得下。
+
+国内能用的是这两个：
+
+- **脚本猫**：国内的脚本站。
+- **Edge 扩展商店**：开发者注册免费；之前查过，网友在国内能从这里装篡改猴。
+
+**更好的想法：同一份代码做成脚本和扩展两种，主推扩展**
+
+- **扩展点一下就装好。** 脚本要先装篡改猴、再装脚本，很多网友会卡在第一步。从 B 站视频里点进来的普通网友，用扩展更合适。
+- **不用写新功能。** 扩展做的事和脚本一模一样：换首页、给老视频的播放页换上老样子，只是把同样的代码换个包装。
+- **池子能自己更新。** 扩展可以每天去网站上取一次最新的池子，移出失效视频、加新视频都不用发新版本。脚本也能这样做，但要多申请一个跨站请求的权限，装的时候会多问网友一句。
+- **怎么发：**
+  - 扩展发到 Edge 扩展商店；有需要再补 Chrome 商店，给海外和翻墙的网友。
+  - 脚本发到脚本猫（国内）和 Greasy Fork（海外和老用户），给已经在用篡改猴的人。
+
+有一件事要留意：上商店用什么名字。商店对商标管得比脚本站严，名字里带 bilibili，B 站一投诉就可能下架。要不要换个名字（比如不以 bilibili 开头，并写明「非官方」），这个要你来定。
+
+这些查到的情况我已经记进 `docs/PLAN.md`，做不做扩展还标着「没定」。这一轮没动代码，文档和聊天记录已经提交并推送到 GitHub。
+
+来源：
+- [Greasy Fork 代码规则](https://greasyfork.org/help/code-rules)
+- [Greasy Fork 在中国被封的讨论](https://greasyfork.org/discussions/greasyfork/278992)
+- [cn-greasyfork.org 的讨论](https://greasyfork.org/ko/discussions/greasyfork/319019-does-anyone-use-cn-greasyfork-org)
+- [脚本在 Greasy Fork 被举报删除后转去脚本猫的例子](https://www.github.com/ocsjs/ocsjs/discussions/96)
+- [Chrome 商店关于冒充和知识产权的政策](https://developer.chrome.com/docs/webstore/program-policies/impersonation-and-intellectual-property)
+- [Edge 扩展开发者注册（免费）](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/create-dev-account)
