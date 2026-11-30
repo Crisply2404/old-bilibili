@@ -46,7 +46,7 @@
 
 `pubdate` 是 B 站上传时间（秒），`year` 是原片年份（搬运的老片和上传时间不同，不知道就写 `null`），`tid` 是 B 站的分区编号（页面按 `src/core.js` 里的 `ZONES` 合成动画、音乐、游戏这些大类，不认识的算「其他」），`score` 越高越先出。
 
-构建时读的池子放在 `pool/local/pool.json`，这个文件夹不进仓库。
+构建时读的池子放在 `pool/local/pool.json`，这个文件夹不进仓库。公开的池子做好以后会提交进仓库，见 [PLAN.md](PLAN.md)。
 
 ## 构建和测试
 
