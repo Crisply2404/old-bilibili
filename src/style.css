@@ -170,6 +170,8 @@ h2 { margin: 0; font-size: 14px; }
 }
 .ob-notice-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #8a5a00; }
 .ob-notice-date { margin-right: 4px; color: #b89a5c; }
+.ob-notice-text a { color: inherit; }
+.ob-notice-text a:hover { color: #f25d8e; }
 .ob-notice-stats { flex: none; color: #a09272; }
 .ob-notice-stats b { color: #e5700a; font-weight: normal; }
 

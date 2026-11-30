@@ -3,3 +3,5 @@ node_modules/
 dist/
 # Pools built from someone's own favorites stay on their machine.
 pool/local/
+# 临时脚本、日志和实验输出
+scratch/

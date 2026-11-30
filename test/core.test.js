@@ -4,7 +4,7 @@ import {
   isHomePage, createPicker, zoneOf, zoneTabs, inZoneTab, inEra, earliest, topByViews, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
   seasonOf, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
-  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen, videoPageOf, viewFromHash, channelFor,
+  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen, videoPageOf, viewFromHash, channelFor, noticeStart,
 } from '../src/core.js';
 
 let nextAid = 1;
@@ -332,4 +332,14 @@ test('a homepage view names its channel for 连播 and says which videos are in 
   assert.deepEqual(viewFromHash('#video/BV1xx411c7mD', tabs), {});
   assert.equal(channelFor({}).name, '全部老视频');
   assert.equal(pool.filter(channelFor().include).length, 2);
+});
+
+test('the notice bar starts on the old notice closest to today in the year, Beijing time', () => {
+  const notices = [{ date: '2010-01-24' }, { date: '2010-11-25' }, { date: '2011-05-02' }, { date: '2012-07-26' }];
+  assert.equal(noticeStart(notices, new Date('2026-11-29T12:00:00+08:00')), 1);
+  assert.equal(noticeStart(notices, new Date('2026-07-20T12:00:00+08:00')), 3);
+  // 年底和年初挨着：12 月 31 日离 1 月 24 日比离 11 月 25 日近
+  assert.equal(noticeStart(notices, new Date('2026-12-31T12:00:00+08:00')), 0);
+  // 北京时间已经到了 5 月 2 日
+  assert.equal(noticeStart(notices, new Date('2026-05-01T17:00:00Z')), 2);
 });

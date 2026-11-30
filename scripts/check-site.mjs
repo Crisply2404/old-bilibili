@@ -23,8 +23,9 @@ import { parseArgs } from 'node:util';
 import { launch, checker, watchdog, sleep } from './lib/chrome.mjs';
 import {
   seasonOf, zoneTabs, inZoneTab, inEra, onThisDay, titleTags, hasTag, featured, topByViews, earliest,
-  playerUrl, playingIn, sameZoneAndYear,
+  playerUrl, playingIn, sameZoneAndYear, noticeStart,
 } from '../src/core.js';
+import { NOTICES } from '../src/words.js';
 
 const { values } = parseArgs({
   options: {
@@ -122,8 +123,15 @@ try {
     footer: document.querySelector('.ob-footer')?.textContent ?? '',
     takedown: !!document.querySelector('.ob-footer a[href$="/issues/new"]'),
     width: document.querySelector('.ob-main').getBoundingClientRect().width,
+    notice: document.querySelector('.ob-notice-text').textContent.trim(),
+    noticeLink: document.querySelector('.ob-notice-text a')?.href,
   })`);
   check(page.title === 'old bilibili' && page.width === 980, `the desktop page draws at 980px (${page.width})`);
+  // 公告栏每 6 秒换一条，所以趁页面刚打开时看它从哪一条开始
+  const firstNotice = NOTICES[noticeStart(NOTICES, new Date())];
+  check(page.notice === `[${firstNotice.date}]${firstNotice.text}` && page.noticeLink === firstNotice.url
+    && firstNotice.url.startsWith('https://web.archive.org/web/'),
+  `the notice bar opens on Bilibili's old notice closest to today, linked to its archive (${page.notice})`);
   check(page.rank === 10, `the ranking lists 10 videos (${page.rank})`);
   check(page.footer.includes('非官方') && page.footer.includes('与哔哩哔哩无关') && page.takedown,
     'the footer says the page is unofficial and links to takedown requests');
@@ -168,7 +176,6 @@ try {
   // The parts around the grid.
   const around = await evaluate(`({
     season: document.querySelector('.ob-header').dataset.season,
-    notice: document.querySelector('.ob-notice-text').textContent.trim(),
     poolCount: Number(document.querySelector('.ob-notice-stats b').textContent),
     slides: [...document.querySelectorAll('.ob-slide')].map((a) => a.dataset.bvid),
     shownSlides: document.querySelectorAll('.ob-slide.ob-on').length,
@@ -177,7 +184,7 @@ try {
     grid: [...document.querySelectorAll('.ob-grid .ob-card')].map((li) => li.dataset.bvid),
   })`);
   check(around.season === seasonOf(new Date()), `the header shows this season (${around.season})`);
-  check(around.notice.length > 5 && around.poolCount === pool.length, `the notice bar shows a notice and the pool size (${around.poolCount})`);
+  check(around.poolCount === pool.length, `the notice bar shows the pool size (${around.poolCount})`);
   const picks = featured(pool, 5);
   const slideOwners = new Set(picks.map((v) => v.owner.mid));
   check(JSON.stringify(around.slides) === JSON.stringify(picks.map((v) => v.bvid)) && around.shownSlides === 1

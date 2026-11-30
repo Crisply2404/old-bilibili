@@ -16,7 +16,7 @@ import {
   createPicker, zoneTabs, inZoneTab, zoneOf, ERAS, inEra, topByViews, earliest, topUploaders,
   formatCount, formatDuration, dateLabel, escapeHtml, coverUrl,
   seasonOf, SEASON_NAMES, onThisDay, titleTags, hasTag, featured, pickRandom, poolStats,
-  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen, viewFromHash, channelFor,
+  byUploader, sameZoneAndYear, playerUrl, playingIn, homepageThen, viewFromHash, channelFor, noticeStart,
 } from './core.js';
 import { NOTICES, TAGLINES, SEARCH_HINTS } from './words.js';
 
@@ -88,7 +88,7 @@ const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random(
  */
 export function pageHtml(pool, { logo, tv, topLeft, topRight, play = false, now = new Date(), random = Math.random }) {
   const stats = poolStats(pool);
-  const notice = NOTICES[0];
+  const notice = NOTICES[noticeStart(NOTICES, now)];
   const tabs = zoneTabs(pool);
   const tags = titleTags(pool, TAGS);
   const most = tags[0]?.count ?? 1;
@@ -268,7 +268,7 @@ export function startPage(root, pool, { random = Math.random, play = false, app 
   const player = play ? startPlayer(root, pool, picker, { tabs, app, channelOf: channelFor }) : null;
 
   const slides = startSlides(root.querySelector('.ob-slides'));
-  startNotices(root.querySelector('.ob-notice-text'));
+  startNotices(root.querySelector('.ob-notice-text'), noticeStart(NOTICES, new Date()));
   startJumpHighlight(root);
 
   root.addEventListener('click', (e) => {
@@ -649,10 +649,10 @@ function startSlides(box) {
   return { show };
 }
 
-/** The notice bar shows one notice at a time and moves on every few seconds. */
-function startNotices(el) {
+/** The notice bar shows one notice at a time and moves on to the next one in time every few seconds. */
+function startNotices(el, start) {
   if (NOTICES.length < 2) return;
-  let i = 0;
+  let i = start;
   setInterval(() => {
     if (document.hidden || el.matches(':hover')) return;
     i = (i + 1) % NOTICES.length;
@@ -682,8 +682,8 @@ function startJumpHighlight(root) {
   update();
 }
 
-function noticeHtml({ date, text }) {
-  return `<span class="ob-notice-date">[${escapeHtml(date.slice(5))}]</span>${escapeHtml(text)}`;
+function noticeHtml({ date, text, url }) {
+  return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" title="网页时光机里的存档"><span class="ob-notice-date">[${escapeHtml(date)}]</span>${escapeHtml(text)}</a>`;
 }
 
 function videoUrl(v) {

@@ -243,6 +243,29 @@ export function dateLabel(video, timeZone = 'Asia/Shanghai') {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/**
+ * Where the notice bar starts: the old notice (dated 'YYYY-MM-DD') whose
+ * month and day come closest to today's, counting round the end of the year,
+ * so the bar opens on what Bilibili announced around this time of year.
+ */
+export function noticeStart(notices, now, timeZone = 'Asia/Shanghai') {
+  const { month, day } = dateParts(now, timeZone);
+  const dayOfYear = (m, d) => Date.UTC(2001, m - 1, d) / 86400000;
+  const today = dayOfYear(month, day);
+  let best = 0;
+  let bestGap = Infinity;
+  notices.forEach((n, i) => {
+    const [, m, d] = n.date.split('-').map(Number);
+    const apart = Math.abs(dayOfYear(m, d) - today);
+    const gap = Math.min(apart, 365 - apart);
+    if (gap < bestGap) {
+      best = i;
+      bestGap = gap;
+    }
+  });
+  return best;
+}
+
 /** Escape text for use inside HTML. */
 export function escapeHtml(text) {
   return String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
